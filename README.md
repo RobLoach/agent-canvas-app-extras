@@ -48,7 +48,7 @@ On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>�
 | **Desktop notifications** | Notifies you when the agent is done or needs you while you're away. **Send a test notification** shows one. |
 | **Notification sounds** | Plays a sound when the agent needs your OK while you're away, even with **Desktop notifications** off. **Play chime** plays it. |
 | **Unread markers** | Marks the conversations in the sidebar that changed since you last looked. |
-| **Check for changes every** | How often the settings above, and **Collapse agent activity**, ask the Agent Server for changes: from every 5 seconds to every 5 minutes, every 10 seconds by default. Shows while one of them is on. |
+| **Check for changes every** | How often the settings above, and **Collapse agent activity**, ask the Agent Server for changes: from every 5 seconds to every 6 hours, every 10 seconds by default, or **Disabled** to never ask. Shows while one of them is on. |
 
 ### Accessibility
 

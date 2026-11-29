@@ -83,6 +83,8 @@ export function throttle(task, gap) {
   }
 
   function request() {
+    // Check for changes every is Disabled.
+    if (gap() === Infinity) return;
     const wait = last + gap() - Date.now();
     if (wait <= 0) {
       run();

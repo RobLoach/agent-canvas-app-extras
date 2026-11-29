@@ -110,3 +110,15 @@ test('checks as often as Check for changes every says', async (t) => {
   await page.wait(5_000);
   assert.equal(statusChecks(host).length, 4);
 });
+
+test('never checks while Check for changes every is Disabled', async (t) => {
+  const { page, host } = await openA(t, { tabStatus: true }, 'running');
+  const before = statusChecks(host).length;
+  await page.changeSettings({ tabStatus: true, checkInterval: 'off' });
+  await page.wait(60_000);
+  assert.equal(statusChecks(host).length, before);
+
+  // Turning it back on checks at once.
+  await page.changeSettings({ tabStatus: true, checkInterval: '10s' });
+  assert.equal(statusChecks(host).length, before + 1);
+});

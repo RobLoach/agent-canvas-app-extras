@@ -462,8 +462,10 @@ const SWITCHES = [
     group: 'Notifications',
     label: 'Check for changes every',
     description: 'How often to look for new activity.',
-    // Choices as [value, label, the time between checks in ms].
+    // Choices as [value, label, the time between checks in ms]. Disabled
+    // never checks.
     options: [
+      ['off', 'Disabled', Infinity],
       ['5s', '5 seconds', 5000],
       ['10s', '10 seconds', 10000],
       ['20s', '20 seconds', 20000],
@@ -472,6 +474,10 @@ const SWITCHES = [
       ['2m', '2 minutes', 120000],
       ['3m', '3 minutes', 180000],
       ['5m', '5 minutes', 300000],
+      ['10m', '10 minutes', 600000],
+      ['30m', '30 minutes', 1800000],
+      ['1h', '1 hour', 3600000],
+      ['6h', '6 hours', 21600000],
     ],
     default: '10s',
   },
@@ -634,6 +640,8 @@ function throttle(task, gap) {
   }
 
   function request() {
+    // Check for changes every is Disabled.
+    if (gap() === Infinity) return;
     const wait = last + gap() - Date.now();
     if (wait <= 0) {
       run();
