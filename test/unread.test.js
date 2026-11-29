@@ -14,6 +14,7 @@ const SIDEBAR = `<div data-testid="conversation-panel">${card(A, 'Alpha')}${card
 const EARLIER = '2026-10-24T10:00:00.000000Z';
 const LATER = '2026-10-24T11:00:00.000000Z';
 const LATEST = '2026-10-24T12:00:00.000000Z';
+const SWEEP = '/api/conversations/search?sort_order=UPDATED_AT_DESC&limit=10';
 
 // The titles marked unread, in sidebar order.
 const unread = (page) =>
@@ -40,7 +41,7 @@ test('counts everything so far as read, then marks what changes', async (t) => {
   assert.deepEqual(unread(page), ['Alpha']);
   const dot = page.document.querySelector('[data-extras-unread]');
   assert.equal(dot.textContent, 'Unread', 'named for screen readers');
-  assert.equal(host.requests.at(-1), `/api/conversations?ids=${A}&ids=${B}`);
+  assert.equal(host.requests.at(-1), SWEEP);
 });
 
 test('clears a conversation once you open it, and keeps it read as you watch', async (t) => {
@@ -215,7 +216,31 @@ test('asks about them all again after a full check fails', async (t) => {
   const requests = host.requests.length;
   await page.wait(10_000);
 
-  assert.deepEqual(host.requests.slice(requests), [`/api/conversations?ids=${A}&ids=${B}`]);
+  assert.deepEqual(host.requests.slice(requests), [SWEEP]);
+});
+
+test('sweeps the sidebar each minute with one search, not by id', async (t) => {
+  const { page, host } = await open(t);
+  const requests = host.requests.length;
+  host.updated[B] = LATER;
+  await page.wait(60_000);
+
+  assert.deepEqual(host.requests.slice(requests), [SWEEP]);
+  assert.deepEqual(unread(page), ['Beta']);
+});
+
+test('pages on while every conversation in the sweep is new', async (t) => {
+  const ids = Array.from({ length: 25 }, (_, index) => index.toString(16).padStart(32, 'c'));
+  const { page, host } = await open(t, {
+    body: `<div data-testid="conversation-panel">${ids.map((id, index) => card(id, `Chat ${index}`)).join('')}</div>`,
+    updated: Object.fromEntries(ids.map((id) => [id, EARLIER])),
+  });
+  for (const id of ids.slice(0, 12)) host.updated[id] = LATER;
+  const requests = host.requests.length;
+  await page.wait(60_000);
+
+  assert.deepEqual(host.requests.slice(requests), [SWEEP, `${SWEEP}&page_id=10`]);
+  assert.equal(unread(page).length, 12);
 });
 
 test('splits a long sidebar into requests of at most 99 ids', async (t) => {

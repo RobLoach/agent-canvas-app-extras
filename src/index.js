@@ -93,7 +93,7 @@ export function activate(host) {
     styleSwitch('biggerTapTargets', BIGGER_TAP_TARGETS_CSS),
     watchResponsiveTables(),
     agentStatus,
-    watchUnread(loadConversations, checks),
+    watchUnread(host, loadConversations, checks),
     installableApp(host),
     collapseActivity,
     keyboardShortcuts(host),

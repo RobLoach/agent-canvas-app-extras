@@ -223,15 +223,26 @@ export function fakeHost({
           const status = url.searchParams.get('status');
           return Object.values(host.statuses).filter((s) => s === status).length;
         }
-        // GET /api/conversations/search?status=…, as a page of conversations.
+        // GET /api/conversations/search?status=…&sort_order=…, as pages of
+        // conversations.
         if (url.pathname.endsWith('/search')) {
           const status = url.searchParams.get('status');
-          const ids = Object.keys(host.statuses).filter(
-            (id) => !status || host.statuses[id] === status,
+          const ids = [...new Set([...Object.keys(host.statuses), ...Object.keys(host.updated)])].filter(
+            (id) => host.statuses[id] !== null && (!status || host.statuses[id] === status),
           );
+          if (url.searchParams.get('sort_order') === 'UPDATED_AT_DESC') {
+            ids.sort((a, b) => (host.updated[b] ?? '').localeCompare(host.updated[a] ?? ''));
+          }
+          const from = Number(url.searchParams.get('page_id') ?? 0);
+          const to = from + Number(url.searchParams.get('limit') ?? 100);
           return {
-            items: ids.map((id) => ({ id, execution_status: host.statuses[id] })),
-            next_page_id: null,
+            items: ids.slice(from, to).map((id) => ({
+              id,
+              execution_status: host.statuses[id] ?? 'idle',
+              title: host.titles[id] ?? null,
+              updated_at: host.updated[id] ?? null,
+            })),
+            next_page_id: to < ids.length ? String(to) : null,
           };
         }
         // GET /api/conversations?ids=…, as the Agent Server's batch endpoint,

@@ -1,7 +1,13 @@
 // Unread markers.
 
 import { UNREAD_ATTR } from './dom.js';
-import { away, CONVERSATION_CARD, openConversationId, sidebarConversations } from './canvas.js';
+import {
+  away,
+  CONVERSATION_CARD,
+  conversationKey,
+  openConversationId,
+  sidebarConversations,
+} from './canvas.js';
 import { READ_KEY, readJson, writeJson } from './storage.js';
 import { settings } from './settings.js';
 import { checkMs } from './checks.js';
@@ -36,9 +42,12 @@ const readState = {
 // Server, checked as the page changes and at each check, except while
 // the tab is hidden, when nobody sees the sidebar: it's checked on return.
 // Each conversation's record from the Agent Server holds every LLM call's
-// cost and tokens, so all of the sidebar's are asked for at most this often,
-// and in between only the ones not known yet.
+// cost and tokens, so new cards and the open conversation are asked for by
+// id, and the rest are swept at most this often, by asking for the most
+// recently updated conversations, a page at a time, until they're no newer
+// than at the last sweep.
 const UNREAD_ALL_MS = 60000;
+const SWEEP_PATH = '/api/conversations/search?sort_order=UPDATED_AT_DESC&limit=10';
 export const CARD_TITLE = '[data-testid="conversation-card-title"]';
 // Whether a change the body observer reported was to the sidebar's cards.
 const touchesCards = (records) =>
@@ -50,11 +59,12 @@ const touchesCards = (records) =>
       ),
   );
 
-export function watchUnread(loadConversations, checks) {
-  // Each sidebar conversation's last update, by key, in ms, and when they
-  // were all last asked for.
+export function watchUnread(host, loadConversations, checks) {
+  // Each sidebar conversation's last update, by key, in ms, when they were
+  // last swept, and the newest of them then.
   const updated = new Map();
-  let allAt = -Infinity;
+  let sweptAt = -Infinity;
+  let sweptTo = -Infinity;
   // The conversation open when the markers were last drawn.
   let drawnOpen;
   // What you've read, as stored, loaded again when another window changes it.
@@ -95,45 +105,68 @@ export function watchUnread(loadConversations, checks) {
     }
   }
 
+  async function sweep() {
+    let pageId = null;
+    do {
+      const query = pageId ? `&page_id=${encodeURIComponent(pageId)}` : '';
+      const page = await host.agentServer.request({ path: SWEEP_PATH + query });
+      if (!Array.isArray(page?.items)) throw new Error('Unexpected conversations');
+      let older = false;
+      for (const info of page.items) {
+        const at = Date.parse(info?.updated_at);
+        if (Number.isNaN(at)) continue;
+        updated.set(conversationKey(info.id), at);
+        if (at <= sweptTo) older = true;
+      }
+      pageId = older ? null : page.next_page_id;
+    } while (pageId);
+  }
+
   async function check() {
     if (!active || document.hidden) return;
+    const cards = new Set(sidebarConversations().map(({ key }) => key));
     // The open conversation is always asked about, so what you saw of it is
     // up to date when you leave it.
-    let keys = [...new Set(sidebarConversations().map(({ key }) => key))];
+    const open = openConversationId();
+    const keys = [...cards].filter((key) => !updated.has(key) || key === open);
     const startedAt = Date.now();
-    const all = startedAt - allAt >= Math.max(UNREAD_ALL_MS, checkMs());
-    if (!all) {
-      const open = openConversationId();
-      keys = keys.filter((key) => !updated.has(key) || key === open);
-    }
-    if (keys.length) {
-      try {
+    // Asking for every card counts as a sweep.
+    const all = keys.length === cards.size;
+    const sweepDue = !all && startedAt - sweptAt >= Math.max(UNREAD_ALL_MS, checkMs());
+    if (!keys.length && !sweepDue) return;
+    try {
+      if (keys.length) {
         const infos = await loadConversations(keys);
         infos.forEach((info, index) => {
           const at = Date.parse(info?.updated_at);
           if (!Number.isNaN(at)) updated.set(keys[index], at);
         });
-        // Only a check that got through counts as asking about them all.
-        if (all) allAt = startedAt;
-      } catch {
-        // Keep the last known times; the next check retries.
       }
-      if (!active) return;
-      // The first check after switching on counts everything so far as read.
-      state ??= readState.load();
-      if (!state && updated.size) {
-        state = { since: Math.max(...updated.values()), seen: {} };
-        readState.save(state);
+      if (sweepDue) await sweep();
+      // Only a check that got through counts as a sweep.
+      if (all || sweepDue) {
+        for (const key of updated.keys()) if (!cards.has(key)) updated.delete(key);
+        sweptAt = startedAt;
+        sweptTo = Math.max(...updated.values());
       }
-      render();
+    } catch {
+      // Keep the last known times; the next check retries.
     }
+    if (!active) return;
+    // The first check after switching on counts everything so far as read.
+    state ??= readState.load();
+    if (!state && updated.size) {
+      state = { since: Math.max(...updated.values()), seen: {} };
+      readState.save(state);
+    }
+    render();
   }
 
-  // Coming back to the tab asks for every conversation again.
+  // Coming back to the tab sweeps again.
   function onVisibility() {
     render();
     if (!active || document.hidden) return;
-    allAt = -Infinity;
+    sweptAt = -Infinity;
     checks.now();
   }
 
@@ -149,7 +182,7 @@ export function watchUnread(loadConversations, checks) {
       active = on;
       if (on) {
         state = readState.load();
-        allAt = -Infinity;
+        sweptAt = -Infinity;
         checks.now();
         return;
       }
