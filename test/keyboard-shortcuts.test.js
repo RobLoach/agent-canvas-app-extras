@@ -105,6 +105,32 @@ test('Alt+Delete deletes the open conversation once you confirm, and starts a ne
   assert.deepEqual(host.navigations, ['/conversations']);
 });
 
+test("Alt+Delete says when it couldn't delete the conversation, and stays put", async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  const rejections = [];
+  const onRejection = (reason) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  t.after(() => process.off('unhandledRejection', onRejection));
+  const request = host.agentServer.request;
+  host.agentServer.request = async (options) => {
+    if (options.method === 'DELETE') throw Object.assign(new Error('Not Found'), { status: 404 });
+    return request(options);
+  };
+  const alerts = [];
+  page.window.confirm = () => true;
+  page.window.alert = (message) => alerts.push(message);
+  press(page, 'Delete', { altKey: true });
+  await flush();
+
+  assert.deepEqual(alerts, ["Couldn't delete this conversation."]);
+  assert.deepEqual(host.navigations, []);
+  assert.deepEqual(rejections, []);
+});
+
 test('Alt+Delete works from the message box too', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${A}`,

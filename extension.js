@@ -2175,11 +2175,17 @@ function keyboardShortcuts(host, loadConversations) {
     if (next) open(next.url);
   }
 
-  // Deletes the open conversation, once you confirm, and starts a new chat.
+  // Deletes the open conversation, once you confirm, and starts a new chat,
+  // or says it couldn't.
   async function deleteConversation() {
     const id = openConversationId();
     if (!window.confirm('Delete this conversation?')) return;
-    await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
+    try {
+      await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
+    } catch {
+      window.alert("Couldn't delete this conversation.");
+      return;
+    }
     host.navigate('/conversations');
   }
 
@@ -2218,7 +2224,7 @@ function keyboardShortcuts(host, loadConversations) {
     const action = actionFor(event, typing(event.target));
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
-    action();
+    Promise.resolve(action()).catch(() => {});
   }
 
   window.addEventListener('keydown', onKeyDown, true);
