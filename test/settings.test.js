@@ -438,3 +438,42 @@ test('plays the chime from Play chime', async (t) => {
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
   assert.deepEqual(page.tones, [880, 660]);
 });
+
+// Canvas's sidebar links to app pages, as it renders them.
+const appLink = (name, label) =>
+  `<a data-testid="sidebar-canvas-extension-${name}-settings" href="/extensions/${name}/settings"><span><svg width="18" height="18" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect></svg></span><span>${label}</span></a>`;
+const menuLinks = (page) => [...page.document.querySelectorAll('aside a')];
+
+test("lists other apps' settings pages after Extras in Customize's menu", async (t) => {
+  const page = setupPage(t, {
+    url: SETTINGS_URL,
+    body: appLink('openhands-app-voice', 'Voice') + appLink('openhands-app-extras', 'Extras'),
+  });
+  const host = fakeHost();
+  await openSettings(page, host);
+
+  const links = menuLinks(page);
+  assert.deepEqual(links.map((link) => link.textContent), ['MCP Servers', 'Skills', 'Plugins', 'Apps', 'Extras', 'Voice']);
+  const voice = links.at(-1);
+  assert.equal(new URL(voice.href).pathname, '/extensions/openhands-app-voice/settings');
+  assert.equal(voice.getAttribute('aria-current'), null);
+  assert.equal(voice.querySelector('svg').getAttribute('width'), '16');
+  voice.click();
+  assert.deepEqual(host.navigations, ['/extensions/openhands-app-voice/settings']);
+
+  // Rendered again, Canvas's sidebar adds no second Voice.
+  page.document.body.insertAdjacentHTML('beforeend', appLink('openhands-app-voice', 'Voice'));
+  await flush();
+  assert.equal(menuLinks(page).length, 6);
+});
+
+test("lists nothing more in Customize's menu without other apps, until Canvas links one", async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, body: appLink('openhands-app-extras', 'Extras') });
+  await openSettings(page);
+  const labels = () => menuLinks(page).map((link) => link.textContent).slice(4);
+  assert.deepEqual(labels(), ['Extras']);
+
+  page.document.body.insertAdjacentHTML('beforeend', appLink('openhands-app-voice', 'Voice'));
+  await flush();
+  assert.deepEqual(labels(), ['Extras', 'Voice']);
+});

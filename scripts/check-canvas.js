@@ -20,7 +20,7 @@ import { CANVAS_DIALOG, COMPOSER } from '../src/shortcuts.js';
 import { MARKDOWN_TABLE } from '../src/tables.js';
 import { FAVICON_LINKS } from '../src/status.js';
 import { SAFE_AREA_ROOT, VIEWPORT_META } from '../src/installable.js';
-import { appSidebarLink, CUSTOMIZE_APPS_LINK } from '../src/pages.js';
+import { APP_SIDEBAR_LINKS, appSidebarLink, CUSTOMIZE_APPS_LINK } from '../src/pages.js';
 import {
   COMMAND_SEARCH,
   FULL_HEIGHT_ROOT,
@@ -54,6 +54,7 @@ const SELECTORS = [
   { name: 'Conversation card titles', selector: CARD_TITLE, pages: SIDEBAR, always: true },
   { name: 'Conversation hover preview', selector: HOVER_PREVIEW, pages: SIDEBAR, always: false },
   { name: 'App settings sidebar link', selector: appSidebarLink(APP_NAME), pages: ['home'], always: false },
+  { name: 'App sidebar links', selector: APP_SIDEBAR_LINKS, pages: ['home'], always: false },
   { name: 'Search commands button', selector: COMMAND_SEARCH, pages: SIDEBAR, always: true },
   { name: 'Update notice', selector: UPDATE_NOTICE, pages: SIDEBAR, always: false },
   { name: 'Message box', selector: COMPOSER, pages: SIDEBAR, always: true },

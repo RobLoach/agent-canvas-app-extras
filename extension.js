@@ -2441,6 +2441,8 @@ const SIDEBAR_STYLE_ID = 'openhands-extras-sidebar';
 const appSidebarLink = (name) =>
   `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
 const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
+// Canvas's sidebar links to every app's pages, which each app hides.
+const APP_SIDEBAR_LINKS = 'a[data-testid^="sidebar-canvas-extension-"]';
 
 // Customize's pages, whose menu gets the settings page's link.
 const CUSTOMIZE_PAGE = /\/(?:customize|mcp|skills|plugins|apps)\/?$/;
@@ -2516,6 +2518,21 @@ function navLink(host, path, label, icon, active) {
   return link;
 }
 
+// Every other app's pages, as Canvas links them in its sidebar: their path,
+// label and icon, sized as Customize's.
+function otherAppPages(name) {
+  const pages = new Map();
+  for (const link of document.querySelectorAll(APP_SIDEBAR_LINKS)) {
+    const path = new URL(link.href, location.href).pathname.match(/\/extensions\/[^/]+\/.*$/)?.[0];
+    if (!path || path.startsWith(`/extensions/${name}/`)) continue;
+    const icon = link.querySelector('svg')?.cloneNode(true);
+    icon?.setAttribute('width', '16');
+    icon?.setAttribute('height', '16');
+    pages.set(path, [path, link.textContent.trim(), icon?.outerHTML ?? NAV_ICONS.apps]);
+  }
+  return [...pages.values()];
+}
+
 // Hide the settings page's sidebar link.
 function sidebarLinks(name) {
   const css = `${appSidebarLink(name)} { display: none !important; }`;
@@ -2555,6 +2572,9 @@ function settingsPage(host, onChange) {
   let showShortcutsButton = null;
   let checkIntervalChoice = null;
   let tryItButtons = [];
+  // Customize's menu, and the other apps' pages it lists after Extras.
+  let menu = null;
+  let otherApps = '';
   // The settings before Reset, until you undo it or change one.
   let beforeReset = null;
   const change = (next) => {
@@ -2625,6 +2645,20 @@ function settingsPage(host, onChange) {
     (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });
   }
 
+  // Canvas may render its sidebar after the page, so this runs on each change.
+  function listOtherApps() {
+    if (!menu) return;
+    const pages = otherAppPages(host.extension.name);
+    if (JSON.stringify(pages) === otherApps) return;
+    otherApps = JSON.stringify(pages);
+    menu.querySelectorAll('[data-extras-app]').forEach((link) => link.remove());
+    for (const [path, label, icon] of pages) {
+      const link = navLink(host, path, label, icon, false);
+      link.dataset.extrasApp = '';
+      menu.append(link);
+    }
+  }
+
   function mount({ container }) {
     const name = host.extension.name;
     const own = el('div', 'flex min-w-0 flex-col gap-8');
@@ -2634,6 +2668,12 @@ function settingsPage(host, onChange) {
     );
     // Customize's menu only shows on wide screens, as in Canvas.
     header.prepend(canvasLink(host, '/apps', 'lg:hidden text-sm text-link hover:underline', '← Customize'));
+    const nav = el(
+      'div',
+      'flex flex-col gap-0.5 pt-0.5',
+      ...CUSTOMIZE_ITEMS.map(([path, label, icon]) => navLink(host, path, label, icon, false)),
+      navLink(host, pageHref(name, SETTINGS_PAGE), 'Extras', NAV_ICONS.extras, true),
+    );
     const root = el(
       'div',
       'flex min-h-full gap-4 md:gap-6 md:pl-8 lg:gap-10 lg:pl-10',
@@ -2641,12 +2681,7 @@ function settingsPage(host, onChange) {
         'aside',
         'hidden lg:flex lg:w-65 lg:shrink-0 lg:flex-col lg:gap-2 lg:sticky lg:top-8 lg:self-start',
         el('span', 'px-2 text-sm font-normal text-contrast', 'Customize'),
-        el(
-          'div',
-          'flex flex-col gap-0.5 pt-0.5',
-          ...CUSTOMIZE_ITEMS.map(([path, label, icon]) => navLink(host, path, label, icon, false)),
-          navLink(host, pageHref(name, SETTINGS_PAGE), 'Extras', NAV_ICONS.extras, true),
-        ),
+        nav,
       ),
       el(
         'div',
@@ -2656,11 +2691,15 @@ function settingsPage(host, onChange) {
     );
     root.setAttribute(OWN_ATTR, '');
     list = own;
+    menu = nav;
+    otherApps = '';
     render();
+    listOtherApps();
     container.append(root);
     // Canvas may clean up a mount after the next one has started.
     return () => {
       if (list === own) list = null;
+      if (menu === nav) menu = null;
       root.remove();
     };
   }
@@ -2678,6 +2717,7 @@ function settingsPage(host, onChange) {
     onStorage(key) {
       if (key === STORAGE_KEY) render();
     },
+    onDomChange: listOtherApps,
   };
 }
 
