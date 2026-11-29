@@ -50,16 +50,24 @@ export function textButton(testid, text, onClick, look = 'underline') {
   return button;
 }
 
-// The parts of this app's pages, as Canvas lays out its settings pages.
+// The parts of this app's pages, as Canvas lays out its settings pages: the
+// header of its settings screens, and a section, headed as on its Application
+// screen, laying out its settings in two columns on wide screens, as the
+// Verification and Agent Context screens do.
 export const pageHeader = (title, description) =>
   el(
-    'div',
+    'header',
     'min-w-0 space-y-1',
-    el('h2', 'text-xl font-semibold leading-6 text-foreground', title),
-    el('p', 'max-w-2xl text-sm text-tertiary-light', description),
+    el('h2', 'text-xl font-medium leading-6 -tracking-[0.02em] text-contrast', title),
+    el('p', 'max-w-2xl text-sm leading-5 text-tertiary-light', description),
   );
 export const pageSection = (title, ...children) =>
-  el('section', 'flex min-w-0 flex-col gap-3', el('h3', 'text-base font-semibold text-foreground', title), ...children);
+  el(
+    'section',
+    'flex min-w-0 flex-col gap-4',
+    el('h3', 'text-lg font-medium', title),
+    el('div', 'grid gap-4 xl:grid-cols-2', ...children),
+  );
 
 // The elements this app adds to Canvas's page body.
 const OWN_SELECTOR = `[${OWN_ATTR}], [${THINKING_ATTR}], [${UNREAD_ATTR}]`;

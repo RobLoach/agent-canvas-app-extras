@@ -51,16 +51,24 @@ function textButton(testid, text, onClick, look = 'underline') {
   return button;
 }
 
-// The parts of this app's pages, as Canvas lays out its settings pages.
+// The parts of this app's pages, as Canvas lays out its settings pages: the
+// header of its settings screens, and a section, headed as on its Application
+// screen, laying out its settings in two columns on wide screens, as the
+// Verification and Agent Context screens do.
 const pageHeader = (title, description) =>
   el(
-    'div',
+    'header',
     'min-w-0 space-y-1',
-    el('h2', 'text-xl font-semibold leading-6 text-foreground', title),
-    el('p', 'max-w-2xl text-sm text-tertiary-light', description),
+    el('h2', 'text-xl font-medium leading-6 -tracking-[0.02em] text-contrast', title),
+    el('p', 'max-w-2xl text-sm leading-5 text-tertiary-light', description),
   );
 const pageSection = (title, ...children) =>
-  el('section', 'flex min-w-0 flex-col gap-3', el('h3', 'text-base font-semibold text-foreground', title), ...children);
+  el(
+    'section',
+    'flex min-w-0 flex-col gap-4',
+    el('h3', 'text-lg font-medium', title),
+    el('div', 'grid gap-4 xl:grid-cols-2', ...children),
+  );
 
 // The elements this app adds to Canvas's page body.
 const OWN_SELECTOR = `[${OWN_ATTR}], [${THINKING_ATTR}], [${UNREAD_ATTR}]`;
@@ -2296,12 +2304,19 @@ const THUMB_CLASS =
 const THUMB_ON_CLASS = 'translate-x-5.25 rtl:-translate-x-5.25 bg-base-secondary';
 const THUMB_OFF_CLASS = 'translate-x-0.5 rtl:-translate-x-0.5 bg-muted';
 
+// Each setting is a row as Canvas's settings screens draw their fields
+// (sdk-section-page.tsx): its control and label, then its description, which
+// under a switch is indented by formControlSwitchDescriptionClassName (pl-12)
+// to line up with the label's text.
+const ROW_CLASS = 'flex min-w-0 flex-col gap-1.5';
+const DESCRIPTION_CLASS = 'font-normal text-tertiary-alt text-xs leading-5';
+
 // Canvas's formControlFieldClassName (form-control-classes.ts), as its
 // settings fields look.
 const SELECT_CLASS =
-  'h-9 min-h-9 rounded-lg border border-control bg-base-secondary transition-control-shell duration-75 motion-reduce:transition-none focus:border-contrast/40 dark:focus:border-contrast/40 focus:ring-1 focus:ring-contrast/20 focus:outline-none w-full max-w-xs min-w-0 px-3 text-sm text-contrast cursor-pointer';
+  'h-9 min-h-9 rounded-lg border border-border bg-base-secondary transition-[background-color,border-color,box-shadow,opacity] duration-75 motion-reduce:transition-none focus:border-contrast/40 focus:ring-1 focus:ring-contrast/20 focus:outline-none w-full min-w-0 px-3 text-sm text-contrast cursor-pointer';
 
-// A choice as a dropdown under its label.
+// A choice as a dropdown under its label, as Canvas's SettingsDropdownInput.
 function buildChoice(item, onChange) {
   const id = `extras-${item.key}`;
   const select = el(
@@ -2318,16 +2333,23 @@ function buildChoice(item, onChange) {
   select.value = settings[item.key];
   select.setAttribute('aria-describedby', `${id}-hint`);
   select.addEventListener('change', () => onChange({ ...settings, [item.key]: select.value }));
-  const label = el('label', 'w-fit text-sm', item.label);
+  // Canvas's label wraps its field too, which here would add the chosen
+  // option to the dropdown's name, so the label sits beside it instead.
+  const label = el('label', 'flex w-fit items-center gap-1', el('span', 'text-sm', item.label));
   label.htmlFor = id;
-  const hint = el('p', 'text-xs leading-relaxed text-tertiary-light', item.description);
+  const hint = el('p', DESCRIPTION_CLASS, item.description);
   hint.id = `${id}-hint`;
-  return el('div', 'flex min-w-0 flex-col gap-2', label, select, hint);
+  return el('div', ROW_CLASS, el('div', 'flex w-full min-w-0 flex-col gap-2.5', label, select), hint);
 }
 
+// A switch as Canvas's SettingsSwitch: the label holds only the switch and
+// its text, and shows the focus ring. Unlike Canvas's, the label is relative,
+// keeping the hidden checkbox inside it so focusing it doesn't scroll the
+// page, and its text sits in a span, where Canvas has a div, as a label only
+// holds phrasing content.
 function buildSwitch(item, onChange) {
   const block = document.createElement('div');
-  block.className = 'flex min-w-0 flex-col gap-1';
+  block.className = ROW_CLASS;
   block.innerHTML = `
     <label class="relative flex items-center gap-2 rounded-sm ${HAS_FOCUS_RING} w-fit cursor-pointer">
       <input class="sr-only" type="checkbox" role="switch" data-testid="extras-${item.key}-switch" aria-describedby="extras-${item.key}-hint" />
@@ -2336,7 +2358,9 @@ function buildSwitch(item, onChange) {
         <span class="text-sm"></span>
       </span>
     </label>
-    <p id="extras-${item.key}-hint" class="text-xs leading-relaxed text-tertiary-light" aria-live="polite"></p>`;
+    <div class="pl-12">
+      <p id="extras-${item.key}-hint" class="${DESCRIPTION_CLASS}" aria-live="polite"></p>
+    </div>`;
 
   const input = block.querySelector('input');
   const track = input.nextElementSibling;
@@ -2504,8 +2528,12 @@ function settingsPage(host, onChange) {
     if (!list) return;
     const active = document.activeElement;
     const focused = list.contains(active) && (focusTo ?? active.dataset.testid);
-    showShortcutsButton = textButton('extras-show-shortcuts', 'Show keyboard shortcuts', () =>
-      showShortcuts?.(),
+    // It spans both columns of its group's grid.
+    showShortcutsButton = textButton(
+      'extras-show-shortcuts',
+      'Show keyboard shortcuts',
+      () => showShortcuts?.(),
+      'underline xl:col-span-2',
     );
     showShortcutsButton.hidden = !settings.keyboardShortcuts;
     const groups = SWITCH_GROUPS.map((group) =>

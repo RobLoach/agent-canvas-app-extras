@@ -203,6 +203,39 @@ test('presents each setting as a switch, with a hint read out as it changes', as
   }
 });
 
+test("lays out each switch as Canvas's settings do: switch and text in the label, the description linked below", async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL });
+  await openSettings(page);
+
+  for (const key of SWITCH_KEYS) {
+    const input = switchFor(page, key);
+    const label = input.closest('label');
+    const row = label.parentElement;
+    assert.ok(label.querySelector('span[aria-hidden="true"]'), `${key}'s label holds the switch`);
+    assert.equal(input.labels[0], label, key);
+    assert.ok(label.textContent.trim(), `${key}'s label has its text`);
+    assert.ok(label.classList.contains('w-fit'), key);
+    assert.ok(label.classList.contains('has-focus-visible:outline-2'), `${key}'s label shows the focus ring`);
+
+    // The description is outside the label, under it, lined up with its text.
+    const hint = page.document.getElementById(input.getAttribute('aria-describedby'));
+    assert.ok(hint, `${key} is described`);
+    assert.equal(label.contains(hint), false, key);
+    assert.equal(hint.tagName, 'P', key);
+    assert.equal(hint.parentElement.className, 'pl-12', key);
+    assert.equal(hint.parentElement.parentElement, row, key);
+    assert.ok(row.classList.contains('gap-1.5'), key);
+    assert.ok(row.closest('.grid').classList.contains('xl:grid-cols-2'), key);
+  }
+
+  assert.equal(switchFor(page, 'wideChat').closest('label').textContent.trim(), 'Wide chat');
+
+  const select = page.document.querySelector('[data-testid="extras-fontSize-select"]');
+  const hint = page.document.getElementById(select.getAttribute('aria-describedby'));
+  assert.equal(hint.textContent, 'Make text and spacing smaller or larger.');
+  assert.equal(select.labels[0].textContent, 'Font size');
+});
+
 test('ignores a switch that finishes changing after the app is disabled', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true } });
   page.permission = 'default';
@@ -330,8 +363,9 @@ test('shows Show keyboard shortcuts only while they are on', async (t) => {
 test('shows Check for changes every only while a setting that checks is on', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL });
   await openSettings(page);
+  // The row in its section's grid.
   const choice = () =>
-    page.document.querySelector('[data-testid="extras-checkInterval-select"]').parentElement;
+    page.document.querySelector('[data-testid="extras-checkInterval-select"]').closest('.grid > div');
   assert.equal(choice().hidden, true);
 
   for (const key of ['collapseActivity', 'tabStatus', 'notificationSounds', 'unreadMarkers']) {
