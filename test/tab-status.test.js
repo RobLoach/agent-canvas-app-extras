@@ -242,3 +242,18 @@ test('counts runs waiting for your confirmation apart from running ones', async 
   await page.check();
   assert.equal(page.document.title, '✅ ✋1 My chat');
 });
+
+test('stops following a run that was deleted', async (t) => {
+  const { page, host } = await openA(t, { statuses: { [A]: 'running', [B]: 'idle' } });
+  page.navigate(`/conversations/${B}`);
+  await page.check();
+  assert.equal(page.document.title, '⏳1 My chat');
+
+  host.statuses[A] = null;
+  await page.check();
+  assert.equal(page.document.title, 'My chat');
+  const loads = () => host.requests.filter((path) => path.includes(A)).length;
+  const before = loads();
+  await page.wait(60_000);
+  assert.equal(loads(), before);
+});

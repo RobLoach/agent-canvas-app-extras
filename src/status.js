@@ -327,7 +327,9 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
           ids.forEach((id, index) => {
             const info = infos[index];
             if (conversations.has(id)) {
-              if (info && update(id, info)) waitingChanged = true;
+              // A run deleted elsewhere is no longer followed.
+              if (!info && id !== openId) conversations.delete(id);
+              else if (info && update(id, info)) waitingChanged = true;
             } else if (!ENDED_STATUSES.has(info?.execution_status)) {
               unseenRuns.mark(id, false);
             }

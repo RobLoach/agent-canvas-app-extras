@@ -231,10 +231,10 @@ export function fakeHost({
           };
         }
         // GET /api/conversations?ids=…, as the Agent Server's batch endpoint,
-        // which takes at most 99 ids.
+        // which takes at most 99 ids. A status of null is a deleted one.
         const ids = url.searchParams.getAll('ids');
         if (ids.length > 99) throw Object.assign(new Error('Unprocessable'), { status: 422 });
-        return ids.map((id) => ({
+        return ids.map((id) => host.statuses[id] === null ? null : ({
           execution_status: host.statuses[id] ?? 'idle',
           title: host.titles[id] ?? null,
           updated_at: host.updated[id] ?? null,
