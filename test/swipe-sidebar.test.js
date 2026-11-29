@@ -297,3 +297,21 @@ test('on tablets, where the panel is a page beside the rail, a swipe right goes 
 
   assert.deepEqual([counts.back, counts.collapse], [1, 0]);
 });
+
+test('a swipe right on the New chat page opens the sidebar, but not on its message box', async (t) => {
+  const NEW_CHAT = `<div data-testid="home-screen"><h1 id="heading"></h1>
+    <div data-testid="chat-input"><textarea id="field"></textarea></div></div>`;
+  const { page } = await start(t, { body: MENU + NEW_CHAT, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 150, to: 300, target: byId(page, 'heading') });
+  await swipe(page, { from: 150, to: 300, target: byId(page, 'field') });
+  assert.equal(counts.menu, 1);
+
+  // On wide screens, it expands the collapsed rail.
+  page.document.body.insertAdjacentHTML('afterbegin', rail(true));
+  screen(page, true);
+  const wide = clicks(page);
+  await swipe(page, { from: 400, to: 600, target: byId(page, 'heading') });
+  assert.equal(wide.collapse, 1);
+});

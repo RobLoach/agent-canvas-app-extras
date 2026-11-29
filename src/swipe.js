@@ -2,20 +2,20 @@
 // conversation's side panel, by pressing Canvas's own buttons.
 //
 // On phones, a swipe right from the screen's left edge, or anywhere on a
-// conversation's chat, opens the sidebar's drawer, and a swipe left closes it.
-// On wider touch screens, a swipe right from there or the collapsed rail
-// expands the sidebar, and a swipe left on it collapses it.
+// conversation's chat or the New chat page, opens the sidebar's drawer, and a
+// swipe left closes it. On wider touch screens, a swipe right from there or
+// the collapsed rail expands the sidebar, and a swipe left on it collapses it.
 //
 // A swipe left on the chat opens the side panel: beside the chat, where a
 // swipe right on the chat hides it again before expanding the sidebar, or on
 // screens up to 1024px wide, as a page, where a swipe right from the edge or
 // its top bar goes back.
 //
-// The chat leaves out the message box, and the panel, whose editor and
-// terminal scroll sideways their own way.
+// The chat and the New chat page leave out the message box, and the panel,
+// whose editor and terminal scroll sideways their own way.
 
 import { CHAT } from './collapse-activity.js';
-import { CANVAS_DIALOG } from './shortcuts.js';
+import { CANVAS_DIALOG, COMPOSER } from './shortcuts.js';
 import { settings } from './settings.js';
 import { MOBILE_DRAWER } from './styles.js';
 
@@ -24,6 +24,7 @@ export const MOBILE_DRAWER_OPEN = `${MOBILE_DRAWER}[aria-hidden="false"]`;
 export const MOBILE_DRAWER_CLOSE = '[data-testid="sidebar-mobile-drawer-close"]';
 export const SIDEBAR_RAIL = 'aside[data-collapsed]';
 export const COLLAPSE_TOGGLE = '[data-testid="sidebar-collapse-toggle"]';
+export const NEW_CHAT = '[data-testid="home-screen"]';
 export const PANEL_TOGGLE = '[data-testid="right-panel-toggle"]';
 export const PANEL_PAGE_TOP = '[data-testid="conversation-mobile-panel-top"]';
 export const PANEL_PAGE_BACK = '[data-testid="conversation-mobile-panel-back"]';
@@ -63,6 +64,12 @@ function scrollsAcross(target, right) {
 
 const onChat = (start) => !!start.target.closest?.(CHAT);
 const fromEdge = (start) => start.x <= EDGE_PX;
+// Where a swipe right opens the sidebar: the edge, the chat, or the New chat
+// page, but its message box.
+const opensSidebar = (start) =>
+  fromEdge(start) ||
+  onChat(start) ||
+  (!!start.target.closest?.(NEW_CHAT) && !start.target.closest(COMPOSER));
 
 // The side panel: beside the chat, where its toggle is pressed while it
 // shows, or below 1024px, a page of its own, with a Back button.
@@ -82,14 +89,14 @@ function sidebarButtonFor(start, right) {
     const rail = document.querySelector(SIDEBAR_RAIL);
     const collapsed = rail?.dataset.collapsed === 'true';
     const onRail = !!rail?.contains(start.target);
-    const from = right ? collapsed && (onRail || fromEdge(start) || onChat(start)) : !collapsed && onRail;
+    const from = right ? collapsed && (onRail || opensSidebar(start)) : !collapsed && onRail;
     return from ? rail.querySelector(COLLAPSE_TOGGLE) : null;
   }
   const drawer = document.querySelector(MOBILE_DRAWER);
   if (drawer) {
     return !right && drawer.matches(MOBILE_DRAWER_OPEN) ? drawer.querySelector(MOBILE_DRAWER_CLOSE) : null;
   }
-  return right && (fromEdge(start) || onChat(start)) ? document.querySelector(MOBILE_MENU_TOGGLE) : null;
+  return right && opensSidebar(start) ? document.querySelector(MOBILE_MENU_TOGGLE) : null;
 }
 
 // The drawer, while it's there, takes every swipe; otherwise the panel goes
