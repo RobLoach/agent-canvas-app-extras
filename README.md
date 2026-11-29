@@ -51,7 +51,7 @@ Extras is checked against OpenHands 1.40. It needs a local Agent Server, as Canv
    ```
    github:RobLoach/agent-canvas-app-extras
    ```
-   The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.17.0` to pin that version.
+   The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.18.0` to pin that version.
 4. Click **Install**
 5. **Enable** the Extras app
 6. Open **Customize > Extras**, under Apps, and turn on the features you want, or click **Reset settings** to put them all back
