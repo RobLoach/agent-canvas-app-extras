@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: lts/*
-      - run: npm install
+      - run: npm ci
       - run: npm test
       - name: Check extension.js is built from src/
         run: git diff --exit-code extension.js
