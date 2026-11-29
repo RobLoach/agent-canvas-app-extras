@@ -13,7 +13,8 @@ import { settings } from './settings.js';
 // and a list of them on ?. Keys typed into a field are left alone, as are
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
-const COMPOSER = '[data-testid="chat-input"]';
+export const COMPOSER = '[data-testid="chat-input"]';
+export const CANVAS_DIALOG = '[aria-modal="true"]';
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(
@@ -22,7 +23,7 @@ const typing = (target) =>
 
 // One of Canvas's own dialogs, which keeps keys to itself.
 const canvasDialogOpen = () =>
-  [...document.querySelectorAll('[aria-modal="true"]')].some(
+  [...document.querySelectorAll(CANVAS_DIALOG)].some(
     (dialog) => !dialog.closest(`#${HELP_ID}`),
   );
 

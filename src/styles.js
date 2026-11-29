@@ -7,13 +7,15 @@ import { settings, SWITCHES } from './settings.js';
 // The chat thread is the only max-w-200 element that is also h-full, so the
 // Customize, Settings and home launcher columns keep their width. Unlayered
 // CSS beats Tailwind's @layer utilities regardless of specificity.
-export const WIDE_CHAT_CSS =
-  '[data-agent-server-ui] .max-w-200.h-full.min-h-0 { max-width: none; }';
+export const WIDE_CHAT = '[data-agent-server-ui] .max-w-200.h-full.min-h-0';
+export const WIDE_CHAT_CSS = `${WIDE_CHAT} { max-width: none; }`;
 
 // The new chat page (HomeChatLauncher) puts its heading and tagline
 // (HomeHeaderTitle) above the message box, which stays where Canvas puts it.
+export const HOME_HEADING =
+  '[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"])';
 export const FOCUSED_NEW_CHAT_CSS = `
-[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"]) { display: none; }`;
+${HOME_HEADING} { display: none; }`;
 
 // Canvas's dialogs (ModalBackdrop: a fixed backdrop, then the content)
 // centre fixed-width content with no height limit, so on a phone a tall or
@@ -28,10 +30,13 @@ export const FOCUSED_NEW_CHAT_CSS = `
 // the browser's toolbars, hiding the message box under them; 100dvh is the
 // space you see. Touch screens can't hover, so controls Canvas only shows on
 // hover show all the time there.
-const MODAL_FRAME = '[role="dialog"][aria-modal="true"].fixed.inset-0 > .fixed.inset-0 + .relative';
-const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
+export const MODAL_FRAME = '[role="dialog"][aria-modal="true"].fixed.inset-0 > .fixed.inset-0 + .relative';
+export const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
+export const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
+export const MOBILE_NAV_LINK = '[data-testid$="-navbar-mobile"] > a';
+export const MOBILE_DRAWER = '[data-testid="sidebar-mobile-drawer"]';
 export const MOBILE_FIXES_CSS = `
-[data-testid="root-layout"].h-screen { height: 100dvh; }
+${FULL_HEIGHT_ROOT} { height: 100dvh; }
 @media (hover: none) {
   [class*="hover:opacity-100"] { opacity: 1; }
   [class*="group-hover"][class*=":visible"] { visibility: visible; }
@@ -42,8 +47,8 @@ export const MOBILE_FIXES_CSS = `
     overflow-y: auto; padding: 0.75rem;
   }
   ${MODAL_FRAME} > * { max-width: 100%; }
-  [data-testid$="-navbar-mobile"] > a { flex: none; width: auto; }
-  [data-testid="sidebar-mobile-drawer"] {
+  ${MOBILE_NAV_LINK} { flex: none; width: auto; }
+  ${MOBILE_DRAWER} {
     width: 100%; border-right: none; padding-right: 0.625rem;
   }
   [role="tooltip"]:has(${HOVER_PREVIEW}), .shadow-xl:has(> ${HOVER_PREVIEW}) { display: none; }

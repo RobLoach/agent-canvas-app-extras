@@ -16,7 +16,7 @@ const TABLE_ATTR = 'data-extras-table';
 // the table's cqi as the float's percentages would be the cell's; headings
 // wrap between words, and a cell without one keeps its full width. These
 // undo Canvas's widths, borders and nowrap, and rule a line between rows.
-const MARKDOWN_TABLE = '[data-testid="markdown-table-scroll"] > table';
+export const MARKDOWN_TABLE = '[data-testid="markdown-table-scroll"] > table';
 const TABLE_WRAPPED = 'extras-wrapped';
 const TABLE_STACKED = 'extras-stacked';
 const WRAPPED = `[${TABLE_ATTR}].${TABLE_WRAPPED}`;

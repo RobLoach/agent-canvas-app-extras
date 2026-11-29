@@ -77,6 +77,8 @@ npm test
 
 GitHub Actions runs them on every pull request and push to `master`.
 
+`npm run check:canvas` opens a running Agent Canvas (`CANVAS_URL`, http://localhost:8000 by default, with the session key from `CANVAS_API_KEY` or `~/.openhands/agent-canvas/api-key.txt`) in Playwright's Chromium and reports which of the selectors the app depends on still match, without changing anything. It's not part of `npm test`; set `CANVAS_CONVERSATION` to a conversation id to check one other than the sidebar's first.
+
 ### Releases
 
 1. Bump `"version"` in [`canvas-extension.json`](canvas-extension.json)

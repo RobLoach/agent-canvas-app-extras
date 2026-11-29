@@ -39,7 +39,9 @@ const iosMetaId = (name) => `openhands-extras-${name}`;
 // viewport-fit=cover, so Canvas's shell pads its content back out of them.
 // The insets are 0 everywhere else. Canvas's desktop app has a title bar band
 // of its own, padded with pt-7.
-const SAFE_AREA_CSS = `[data-testid="root-layout"]:not(.pt-7) {
+export const SAFE_AREA_ROOT = '[data-testid="root-layout"]:not(.pt-7)';
+export const VIEWPORT_META = 'meta[name="viewport"]';
+const SAFE_AREA_CSS = `${SAFE_AREA_ROOT} {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }`;
@@ -124,7 +126,7 @@ export function installableApp(host) {
 
   function setViewport(on) {
     if (on && !viewport) {
-      viewport = document.head.querySelector('meta[name="viewport"]');
+      viewport = document.head.querySelector(VIEWPORT_META);
       viewportContent = viewport?.getAttribute('content') ?? null;
       if (viewportContent?.includes('viewport-fit')) viewport = null;
       viewport?.setAttribute('content', `${viewportContent}, viewport-fit=cover`);

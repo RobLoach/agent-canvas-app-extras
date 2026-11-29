@@ -106,6 +106,9 @@ const checking = () =>
 export const SETTINGS_PAGE = 'settings';
 export const pageHref = (name, page) => `/extensions/${name}/${page}`;
 const SIDEBAR_STYLE_ID = 'openhands-extras-sidebar';
+export const appSidebarLink = (name) =>
+  `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
+export const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
 
 // Customize's pages, whose menu gets the settings page's link.
 const CUSTOMIZE_PAGE = /\/(?:customize|mcp|skills|plugins|apps)\/?$/;
@@ -183,7 +186,7 @@ function navLink(host, path, label, icon, active) {
 
 // Hide the settings page's sidebar link.
 export function sidebarLinks(name) {
-  const css = `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"] { display: none !important; }`;
+  const css = `${appSidebarLink(name)} { display: none !important; }`;
   return {
     refresh: () => setStyle(SIDEBAR_STYLE_ID, css),
     dispose: () => removeElement(SIDEBAR_STYLE_ID),
@@ -197,7 +200,7 @@ export function watchCustomizeMenu(host) {
   const ours = () => document.querySelectorAll('[data-testid="sidebar-extensions-extras"]');
   function place() {
     if (!CUSTOMIZE_PAGE.test(location.pathname)) return;
-    for (const apps of document.querySelectorAll('[data-testid="sidebar-extensions-/apps"]')) {
+    for (const apps of document.querySelectorAll(CUSTOMIZE_APPS_LINK)) {
       if (apps.nextElementSibling?.dataset.testid === 'sidebar-extensions-extras') continue;
       const link = navLink(host, path, 'Extras', NAV_ICONS.extras, false);
       link.dataset.testid = 'sidebar-extensions-extras';

@@ -146,9 +146,9 @@ function canvasTranslations(language) {
 }
 
 // Canvas marks <body> as well as its themed root, which carries the theme.
+const THEME_ROOT = '[data-agent-server-ui][data-color-theme]';
 const themeRoot = () =>
-  document.querySelector('[data-agent-server-ui][data-color-theme]') ??
-  document.querySelector('[data-agent-server-ui]');
+  document.querySelector(THEME_ROOT) ?? document.querySelector('[data-agent-server-ui]');
 
 // The first opaque background from Canvas's themed root outwards.
 function canvasBackground() {
@@ -168,8 +168,8 @@ function canvasBackground() {
   return null;
 }
 
-const canvasManifest = () =>
-  document.head.querySelector(`link[rel~="manifest"]:not(#${MANIFEST_ID})`);
+const CANVAS_MANIFEST = `link[rel~="manifest"]:not(#${MANIFEST_ID})`;
+const canvasManifest = () => document.head.querySelector(CANVAS_MANIFEST);
 
 function installProblem() {
   return canvasManifest() ? 'Canvas is already installable.' : null;
@@ -195,10 +195,11 @@ function setTitle(text) {
 // The sidebar's conversations, in order: each card, its link, whose query
 // carries Canvas's backend, as in ?backend=…, and the conversation's key.
 // A card's link is read again only once it changes.
+const CONVERSATION_CARD = '[data-testid="conversation-card"]';
 const cardLinks = new WeakMap();
 
 function sidebarConversations() {
-  return [...document.querySelectorAll('[data-testid="conversation-card"]')].flatMap((card) => {
+  return [...document.querySelectorAll(CONVERSATION_CARD)].flatMap((card) => {
     const href = card.closest('a[href]')?.getAttribute('href');
     let known = cardLinks.get(card);
     if (known?.href !== href) {
@@ -669,6 +670,7 @@ async function loadDataUrl(url) {
 // removed. Their original hrefs come back when it clears; the dot's own carry
 // a mark to tell them apart.
 const FAVICON_MARK = 'openhands-extras-badge';
+const FAVICON_LINKS = 'link[rel~="icon"]';
 
 function faviconBadge() {
   const originalHrefs = new WeakMap();
@@ -677,7 +679,7 @@ function faviconBadge() {
   // Canvas's icon as a data URL, for the icon URL it was loaded from.
   let source = null;
   let sourceUrl;
-  const links = () => document.head.querySelectorAll('link[rel~="icon"]');
+  const links = () => document.head.querySelectorAll(FAVICON_LINKS);
 
   function originalUrl() {
     const link = links()[0];
@@ -1099,14 +1101,14 @@ const readState = {
 // cost and tokens, so all of the sidebar's are asked for at most this often,
 // and in between only the ones not known yet.
 const UNREAD_ALL_MS = 60000;
-const CARD = '[data-testid="conversation-card"]';
+const CARD_TITLE = '[data-testid="conversation-card-title"]';
 // Whether a change the body observer reported was to the sidebar's cards.
 const touchesCards = (records) =>
   records.some(
     ({ target, addedNodes }) =>
-      !!target.closest?.(CARD) ||
+      !!target.closest?.(CONVERSATION_CARD) ||
       [...addedNodes].some(
-        (node) => node.nodeType === Node.ELEMENT_NODE && (node.matches(CARD) || node.querySelector(CARD)),
+        (node) => node.nodeType === Node.ELEMENT_NODE && (node.matches(CONVERSATION_CARD) || node.querySelector(CONVERSATION_CARD)),
       ),
   );
 
@@ -1143,7 +1145,7 @@ function watchUnread(loadConversations, checks) {
         dot?.remove();
         continue;
       }
-      const title = card.querySelector('[data-testid="conversation-card-title"]');
+      const title = card.querySelector(CARD_TITLE);
       if (!title) continue;
       if (!dot) {
         dot = document.createElement('span');
@@ -1249,6 +1251,8 @@ const COLLAPSE_STYLE_ID = 'openhands-extras-collapse-activity';
 const FOLDED_ATTR = 'data-extras-folded';
 const SHOWN_ATTR = 'data-extras-shown';
 const EVENT_TITLE = '[data-testid="generic-event-message-title"]';
+const STATUS_ICON = '[data-testid="status-icon"]';
+const CHAT = '[data-testid="chat-scroll-container"]';
 
 // Canvas's titles for commands and file reads, before and after, in English
 // until its translations for the page's language load.
@@ -1407,7 +1411,7 @@ function watchCollapseActivity(statusOf) {
         known = { labels, foldable: labels.title.test(title.textContent.trim()) };
         foldRows.set(row, known);
       }
-      if (known.foldable && !row.querySelector('[data-testid="status-icon"]')) {
+      if (known.foldable && !row.querySelector(STATUS_ICON)) {
         foldable.push(row);
       }
     }
@@ -1484,7 +1488,7 @@ function watchCollapseActivity(statusOf) {
       return;
     }
     const previous = chat;
-    chat = find(chat, '[data-testid="chat-scroll-container"]');
+    chat = find(chat, CHAT);
     if (!chat || (!chatChanged && chat === previous)) return;
     const items = [...chat.children].map(itemEntry);
     pulsing = running();
@@ -1745,7 +1749,9 @@ const iosMetaId = (name) => `openhands-extras-${name}`;
 // viewport-fit=cover, so Canvas's shell pads its content back out of them.
 // The insets are 0 everywhere else. Canvas's desktop app has a title bar band
 // of its own, padded with pt-7.
-const SAFE_AREA_CSS = `[data-testid="root-layout"]:not(.pt-7) {
+const SAFE_AREA_ROOT = '[data-testid="root-layout"]:not(.pt-7)';
+const VIEWPORT_META = 'meta[name="viewport"]';
+const SAFE_AREA_CSS = `${SAFE_AREA_ROOT} {
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }`;
@@ -1830,7 +1836,7 @@ function installableApp(host) {
 
   function setViewport(on) {
     if (on && !viewport) {
-      viewport = document.head.querySelector('meta[name="viewport"]');
+      viewport = document.head.querySelector(VIEWPORT_META);
       viewportContent = viewport?.getAttribute('content') ?? null;
       if (viewportContent?.includes('viewport-fit')) viewport = null;
       viewport?.setAttribute('content', `${viewportContent}, viewport-fit=cover`);
@@ -1974,13 +1980,15 @@ function installableApp(host) {
 // The chat thread is the only max-w-200 element that is also h-full, so the
 // Customize, Settings and home launcher columns keep their width. Unlayered
 // CSS beats Tailwind's @layer utilities regardless of specificity.
-const WIDE_CHAT_CSS =
-  '[data-agent-server-ui] .max-w-200.h-full.min-h-0 { max-width: none; }';
+const WIDE_CHAT = '[data-agent-server-ui] .max-w-200.h-full.min-h-0';
+const WIDE_CHAT_CSS = `${WIDE_CHAT} { max-width: none; }`;
 
 // The new chat page (HomeChatLauncher) puts its heading and tagline
 // (HomeHeaderTitle) above the message box, which stays where Canvas puts it.
+const HOME_HEADING =
+  '[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"])';
 const FOCUSED_NEW_CHAT_CSS = `
-[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"]) { display: none; }`;
+${HOME_HEADING} { display: none; }`;
 
 // Canvas's dialogs (ModalBackdrop: a fixed backdrop, then the content)
 // centre fixed-width content with no height limit, so on a phone a tall or
@@ -1997,8 +2005,11 @@ const FOCUSED_NEW_CHAT_CSS = `
 // hover show all the time there.
 const MODAL_FRAME = '[role="dialog"][aria-modal="true"].fixed.inset-0 > .fixed.inset-0 + .relative';
 const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
+const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
+const MOBILE_NAV_LINK = '[data-testid$="-navbar-mobile"] > a';
+const MOBILE_DRAWER = '[data-testid="sidebar-mobile-drawer"]';
 const MOBILE_FIXES_CSS = `
-[data-testid="root-layout"].h-screen { height: 100dvh; }
+${FULL_HEIGHT_ROOT} { height: 100dvh; }
 @media (hover: none) {
   [class*="hover:opacity-100"] { opacity: 1; }
   [class*="group-hover"][class*=":visible"] { visibility: visible; }
@@ -2009,8 +2020,8 @@ const MOBILE_FIXES_CSS = `
     overflow-y: auto; padding: 0.75rem;
   }
   ${MODAL_FRAME} > * { max-width: 100%; }
-  [data-testid$="-navbar-mobile"] > a { flex: none; width: auto; }
-  [data-testid="sidebar-mobile-drawer"] {
+  ${MOBILE_NAV_LINK} { flex: none; width: auto; }
+  ${MOBILE_DRAWER} {
     width: 100%; border-right: none; padding-right: 0.625rem;
   }
   [role="tooltip"]:has(${HOVER_PREVIEW}), .shadow-xl:has(> ${HOVER_PREVIEW}) { display: none; }
@@ -2075,6 +2086,7 @@ function styleSwitch(key, css) {
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
 const COMPOSER = '[data-testid="chat-input"]';
+const CANVAS_DIALOG = '[aria-modal="true"]';
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(
@@ -2083,7 +2095,7 @@ const typing = (target) =>
 
 // One of Canvas's own dialogs, which keeps keys to itself.
 const canvasDialogOpen = () =>
-  [...document.querySelectorAll('[aria-modal="true"]')].some(
+  [...document.querySelectorAll(CANVAS_DIALOG)].some(
     (dialog) => !dialog.closest(`#${HELP_ID}`),
   );
 
@@ -2362,6 +2374,9 @@ const checking = () =>
 const SETTINGS_PAGE = 'settings';
 const pageHref = (name, page) => `/extensions/${name}/${page}`;
 const SIDEBAR_STYLE_ID = 'openhands-extras-sidebar';
+const appSidebarLink = (name) =>
+  `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
+const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
 
 // Customize's pages, whose menu gets the settings page's link.
 const CUSTOMIZE_PAGE = /\/(?:customize|mcp|skills|plugins|apps)\/?$/;
@@ -2439,7 +2454,7 @@ function navLink(host, path, label, icon, active) {
 
 // Hide the settings page's sidebar link.
 function sidebarLinks(name) {
-  const css = `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"] { display: none !important; }`;
+  const css = `${appSidebarLink(name)} { display: none !important; }`;
   return {
     refresh: () => setStyle(SIDEBAR_STYLE_ID, css),
     dispose: () => removeElement(SIDEBAR_STYLE_ID),
@@ -2453,7 +2468,7 @@ function watchCustomizeMenu(host) {
   const ours = () => document.querySelectorAll('[data-testid="sidebar-extensions-extras"]');
   function place() {
     if (!CUSTOMIZE_PAGE.test(location.pathname)) return;
-    for (const apps of document.querySelectorAll('[data-testid="sidebar-extensions-/apps"]')) {
+    for (const apps of document.querySelectorAll(CUSTOMIZE_APPS_LINK)) {
       if (apps.nextElementSibling?.dataset.testid === 'sidebar-extensions-extras') continue;
       const link = navLink(host, path, 'Extras', NAV_ICONS.extras, false);
       link.dataset.testid = 'sidebar-extensions-extras';

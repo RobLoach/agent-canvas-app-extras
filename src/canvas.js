@@ -2,7 +2,7 @@
 // theme and base path.
 
 export const MANIFEST_ID = 'openhands-extras-manifest';
-const CONVERSATION_PATH = /\/conversations\/([0-9a-f-]{32,36})(?:\/|$)/i;
+export const CONVERSATION_PATH = /\/conversations\/([0-9a-f-]{32,36})(?:\/|$)/i;
 
 // The Agent Server's ids drop the dashes Canvas's links may have, so ids are
 // kept that way, one per conversation.
@@ -37,9 +37,9 @@ export function canvasTranslations(language) {
 }
 
 // Canvas marks <body> as well as its themed root, which carries the theme.
+export const THEME_ROOT = '[data-agent-server-ui][data-color-theme]';
 export const themeRoot = () =>
-  document.querySelector('[data-agent-server-ui][data-color-theme]') ??
-  document.querySelector('[data-agent-server-ui]');
+  document.querySelector(THEME_ROOT) ?? document.querySelector('[data-agent-server-ui]');
 
 // The first opaque background from Canvas's themed root outwards.
 export function canvasBackground() {
@@ -59,8 +59,8 @@ export function canvasBackground() {
   return null;
 }
 
-export const canvasManifest = () =>
-  document.head.querySelector(`link[rel~="manifest"]:not(#${MANIFEST_ID})`);
+export const CANVAS_MANIFEST = `link[rel~="manifest"]:not(#${MANIFEST_ID})`;
+export const canvasManifest = () => document.head.querySelector(CANVAS_MANIFEST);
 
 export function installProblem() {
   return canvasManifest() ? 'Canvas is already installable.' : null;
@@ -86,10 +86,11 @@ export function setTitle(text) {
 // The sidebar's conversations, in order: each card, its link, whose query
 // carries Canvas's backend, as in ?backend=…, and the conversation's key.
 // A card's link is read again only once it changes.
+export const CONVERSATION_CARD = '[data-testid="conversation-card"]';
 const cardLinks = new WeakMap();
 
 export function sidebarConversations() {
-  return [...document.querySelectorAll('[data-testid="conversation-card"]')].flatMap((card) => {
+  return [...document.querySelectorAll(CONVERSATION_CARD)].flatMap((card) => {
     const href = card.closest('a[href]')?.getAttribute('href');
     let known = cardLinks.get(card);
     if (known?.href !== href) {

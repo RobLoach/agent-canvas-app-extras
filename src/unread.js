@@ -1,7 +1,7 @@
 // Unread markers.
 
 import { UNREAD_ATTR } from './dom.js';
-import { away, openConversationId, sidebarConversations } from './canvas.js';
+import { away, CONVERSATION_CARD, openConversationId, sidebarConversations } from './canvas.js';
 import { READ_KEY, readJson, writeJson } from './storage.js';
 import { settings } from './settings.js';
 import { checkMs } from './checks.js';
@@ -39,14 +39,14 @@ const readState = {
 // cost and tokens, so all of the sidebar's are asked for at most this often,
 // and in between only the ones not known yet.
 const UNREAD_ALL_MS = 60000;
-const CARD = '[data-testid="conversation-card"]';
+export const CARD_TITLE = '[data-testid="conversation-card-title"]';
 // Whether a change the body observer reported was to the sidebar's cards.
 const touchesCards = (records) =>
   records.some(
     ({ target, addedNodes }) =>
-      !!target.closest?.(CARD) ||
+      !!target.closest?.(CONVERSATION_CARD) ||
       [...addedNodes].some(
-        (node) => node.nodeType === Node.ELEMENT_NODE && (node.matches(CARD) || node.querySelector(CARD)),
+        (node) => node.nodeType === Node.ELEMENT_NODE && (node.matches(CONVERSATION_CARD) || node.querySelector(CONVERSATION_CARD)),
       ),
   );
 
@@ -83,7 +83,7 @@ export function watchUnread(loadConversations, checks) {
         dot?.remove();
         continue;
       }
-      const title = card.querySelector('[data-testid="conversation-card-title"]');
+      const title = card.querySelector(CARD_TITLE);
       if (!title) continue;
       if (!dot) {
         dot = document.createElement('span');

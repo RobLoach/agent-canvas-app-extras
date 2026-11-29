@@ -18,7 +18,9 @@ import { settings } from './settings.js';
 const COLLAPSE_STYLE_ID = 'openhands-extras-collapse-activity';
 const FOLDED_ATTR = 'data-extras-folded';
 const SHOWN_ATTR = 'data-extras-shown';
-const EVENT_TITLE = '[data-testid="generic-event-message-title"]';
+export const EVENT_TITLE = '[data-testid="generic-event-message-title"]';
+export const STATUS_ICON = '[data-testid="status-icon"]';
+export const CHAT = '[data-testid="chat-scroll-container"]';
 
 // Canvas's titles for commands and file reads, before and after, in English
 // until its translations for the page's language load.
@@ -177,7 +179,7 @@ export function watchCollapseActivity(statusOf) {
         known = { labels, foldable: labels.title.test(title.textContent.trim()) };
         foldRows.set(row, known);
       }
-      if (known.foldable && !row.querySelector('[data-testid="status-icon"]')) {
+      if (known.foldable && !row.querySelector(STATUS_ICON)) {
         foldable.push(row);
       }
     }
@@ -254,7 +256,7 @@ export function watchCollapseActivity(statusOf) {
       return;
     }
     const previous = chat;
-    chat = find(chat, '[data-testid="chat-scroll-container"]');
+    chat = find(chat, CHAT);
     if (!chat || (!chatChanged && chat === previous)) return;
     const items = [...chat.children].map(itemEntry);
     pulsing = running();

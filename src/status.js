@@ -47,6 +47,7 @@ async function loadDataUrl(url) {
 // removed. Their original hrefs come back when it clears; the dot's own carry
 // a mark to tell them apart.
 const FAVICON_MARK = 'openhands-extras-badge';
+export const FAVICON_LINKS = 'link[rel~="icon"]';
 
 function faviconBadge() {
   const originalHrefs = new WeakMap();
@@ -55,7 +56,7 @@ function faviconBadge() {
   // Canvas's icon as a data URL, for the icon URL it was loaded from.
   let source = null;
   let sourceUrl;
-  const links = () => document.head.querySelectorAll('link[rel~="icon"]');
+  const links = () => document.head.querySelectorAll(FAVICON_LINKS);
 
   function originalUrl() {
     const link = links()[0];
