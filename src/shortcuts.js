@@ -7,6 +7,7 @@ import {
   openConversationId,
   sidebarConversations,
 } from './canvas.js';
+import { confirmDialog } from './dialog.js';
 import { settings } from './settings.js';
 
 // Keyboard shortcuts for what Canvas's own ⌘K command menu doesn't cover,
@@ -21,7 +22,8 @@ const typing = (target) =>
     'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]), textarea, select, [contenteditable]:not([contenteditable="false"])',
   );
 
-// One of Canvas's own dialogs, which keeps keys to itself.
+// One of Canvas's own dialogs, or this app's asking before a delete, which
+// keeps keys to itself.
 const canvasDialogOpen = () =>
   [...document.querySelectorAll(CANVAS_DIALOG)].some(
     (dialog) => !dialog.closest(`#${HELP_ID}`),
@@ -50,6 +52,7 @@ function shortcutList() {
 
 export function keyboardShortcuts(host) {
   let returnFocus = null;
+  let closeDialog = null;
   const help = () => document.getElementById(HELP_ID);
 
   function closeHelp() {
@@ -139,15 +142,34 @@ export function keyboardShortcuts(host) {
     if (next) open(next.url);
   }
 
-  // Deletes the open conversation, once you confirm, and starts a new chat,
-  // or says it couldn't.
-  async function deleteConversation() {
+  // Asks, as Canvas does, before deleting the open conversation, then
+  // deletes it and starts a new chat, or says, the same way, it couldn't.
+  function deleteConversation() {
     const id = openConversationId();
-    if (!window.confirm('Delete this conversation?')) return;
+    closeDialog = confirmDialog({
+      title: 'Delete this chat?',
+      description: "This can't be undone.",
+      confirm: 'Yes',
+      cancel: 'No',
+      onAnswer(yes) {
+        closeDialog = null;
+        if (!yes) return;
+        // A failing navigation is logged, as any shortcut's.
+        deleteChat(id).catch((error) => console.error('Extras: a keyboard shortcut failed.', error));
+      },
+    });
+  }
+
+  async function deleteChat(id) {
     try {
       await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
     } catch {
-      window.alert("Couldn't delete this conversation.");
+      closeDialog = confirmDialog({
+        title: "Couldn't delete this chat",
+        description: 'Try again in a moment.',
+        cancel: 'OK',
+        onAnswer: () => (closeDialog = null),
+      });
       return;
     }
     host.navigate('/conversations');
@@ -198,12 +220,16 @@ export function keyboardShortcuts(host) {
   showShortcuts = openHelp;
   return {
     refresh() {
-      if (!settings.keyboardShortcuts) closeHelp();
+      if (!settings.keyboardShortcuts) {
+        closeHelp();
+        closeDialog?.();
+      }
     },
     dispose() {
       window.removeEventListener('keydown', onKeyDown, true);
       if (showShortcuts === openHelp) showShortcuts = null;
       closeHelp();
+      closeDialog?.();
     },
   };
 }

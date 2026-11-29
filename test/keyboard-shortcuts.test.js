@@ -19,6 +19,13 @@ function press(page, key, options = {}, target = page.document.body) {
   return event;
 }
 const help = (page) => page.document.getElementById('openhands-extras-shortcuts');
+const dialog = (page) => page.document.getElementById('openhands-extras-dialog');
+const yes = (page) => dialog(page).querySelector('[data-testid="extras-dialog-confirm"]');
+const no = (page) => dialog(page).querySelector('[data-testid="extras-dialog-cancel"]');
+const noConfirm = (page) => {
+  page.window.confirm = () => assert.fail('no browser confirm');
+  page.window.alert = () => assert.fail('no browser alert');
+};
 
 test('Keyboard shortcuts are off by default', async (t) => {
   const { page, host } = await start(t, { body: BODY });
@@ -85,24 +92,110 @@ test('Alt+N starts a new chat, on any keyboard layout', async (t) => {
   assert.deepEqual(host.navigations, ['/conversations']);
 });
 
-test('Alt+Delete deletes the open conversation once you confirm, and starts a new chat', async (t) => {
+test('Alt+Delete asks in a dialog like Canvas\'s, with focus on No', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${A}`,
     body: BODY,
     settings: ON,
   });
-  let answer = false;
-  page.window.confirm = () => answer;
-  press(page, 'Delete', { altKey: true });
+  noConfirm(page);
+  assert.ok(press(page, 'Delete', { altKey: true }).defaultPrevented);
   await flush();
-  assert.deepEqual(host.requests, []);
-  assert.deepEqual(host.navigations, []);
 
-  answer = true;
+  const root = dialog(page);
+  assert.equal(root.getAttribute('role'), 'alertdialog');
+  assert.equal(root.getAttribute('aria-modal'), 'true');
+  assert.equal(page.document.getElementById(root.getAttribute('aria-labelledby')).textContent, 'Delete this chat?');
+  assert.equal(page.document.getElementById(root.getAttribute('aria-describedby')).textContent, "This can't be undone.");
+  assert.equal(yes(page).textContent, 'Yes');
+  assert.equal(no(page).textContent, 'No');
+  assert.match(yes(page).className, /bg-feedback-error/);
+  assert.equal(page.document.activeElement, no(page));
+  assert.deepEqual(host.requests, []);
+});
+
+test('Alt+Delete deletes the open conversation on Yes, and starts a new chat', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  noConfirm(page);
   press(page, 'Delete', { altKey: true });
+  yes(page).click();
   await flush();
+
+  assert.equal(dialog(page), null);
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
   assert.deepEqual(host.navigations, ['/conversations']);
+});
+
+test('Alt+Delete keeps the conversation on No, Esc or a click outside', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  noConfirm(page);
+  const composer = page.document.querySelector('[data-testid="chat-input"]');
+  composer.focus();
+  press(page, 'Delete', { altKey: true }, composer);
+  no(page).click();
+  assert.equal(dialog(page), null);
+  assert.equal(page.document.activeElement, composer, 'focus goes back');
+
+  press(page, 'Delete', { altKey: true });
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(dialog(page), null);
+
+  press(page, 'Delete', { altKey: true });
+  dialog(page).firstElementChild.click();
+  assert.equal(dialog(page), null);
+  await flush();
+
+  assert.deepEqual(host.requests, []);
+  assert.deepEqual(host.navigations, []);
+});
+
+test("Extras' shortcuts don't run while the dialog is open", async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  noConfirm(page);
+  press(page, 'Delete', { altKey: true });
+  const first = dialog(page);
+  press(page, 'ArrowDown', { altKey: true }, page.document.activeElement);
+  press(page, '?', {}, page.document.activeElement);
+  press(page, 'Dead', { altKey: true, code: 'KeyN' }, page.document.activeElement);
+  press(page, 'Delete', { altKey: true }, page.document.activeElement);
+  await flush();
+
+  assert.equal(help(page), null);
+  assert.equal(dialog(page), first, 'no second dialog');
+  assert.equal(page.document.querySelectorAll('[role="alertdialog"]').length, 1);
+  assert.deepEqual(host.navigations, []);
+  assert.deepEqual(host.requests, []);
+
+  // Tab stays on its buttons.
+  press(page, 'Tab', {}, page.document.activeElement);
+  assert.equal(page.document.activeElement, yes(page));
+  press(page, 'Tab', {}, page.document.activeElement);
+  assert.equal(page.document.activeElement, no(page));
+});
+
+test('the dialog goes when Keyboard shortcuts is switched off', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  press(page, 'Delete', { altKey: true });
+  await page.changeSettings({});
+  assert.equal(dialog(page), null);
+  await flush();
+  assert.deepEqual(host.requests, []);
 });
 
 test("Alt+Delete says when it couldn't delete the conversation, and stays put", async (t) => {
@@ -121,13 +214,21 @@ test("Alt+Delete says when it couldn't delete the conversation, and stays put", 
     return request(options);
   };
   const errors = t.mock.method(console, 'error', () => {});
-  const alerts = [];
-  page.window.confirm = () => true;
-  page.window.alert = (message) => alerts.push(message);
+  noConfirm(page);
   press(page, 'Delete', { altKey: true });
+  yes(page).click();
   await flush();
 
-  assert.deepEqual(alerts, ["Couldn't delete this conversation."]);
+  // In the same dialog, with just an OK.
+  const root = dialog(page);
+  assert.equal(page.document.getElementById(root.getAttribute('aria-labelledby')).textContent, "Couldn't delete this chat");
+  assert.equal(yes(page), null);
+  assert.equal(no(page).textContent, 'OK');
+  assert.equal(page.document.activeElement, no(page));
+  press(page, 'Tab', {}, page.document.activeElement);
+  assert.equal(page.document.activeElement, no(page));
+  no(page).click();
+  assert.equal(dialog(page), null);
   assert.deepEqual(host.navigations, []);
   assert.deepEqual(rejections, []);
   assert.equal(errors.mock.callCount(), 0, 'handled, so not logged');
@@ -148,10 +249,10 @@ test('logs a shortcut that fails, as it throws or rejects', async (t) => {
   host.navigate = () => {
     throw failure;
   };
-  page.window.confirm = () => true;
   // Alt+N throws as it runs; Alt+Delete rejects after the delete.
   press(page, 'Dead', { altKey: true, code: 'KeyN' });
   press(page, 'Delete', { altKey: true });
+  yes(page).click();
   await flush();
 
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
@@ -169,9 +270,9 @@ test('Alt+Delete works from the message box too', async (t) => {
     body: BODY,
     settings: ON,
   });
-  page.window.confirm = () => true;
   const composer = page.document.querySelector('[data-testid="chat-input"]');
   assert.ok(press(page, 'Delete', { altKey: true }, composer).defaultPrevented);
+  yes(page).click();
   await flush();
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
   assert.deepEqual(host.navigations, ['/conversations']);
@@ -179,9 +280,9 @@ test('Alt+Delete works from the message box too', async (t) => {
 
 test('Alt+Delete does nothing without an open conversation', async (t) => {
   const { page, host } = await start(t, { body: BODY, settings: ON });
-  page.window.confirm = () => true;
   assert.equal(press(page, 'Delete', { altKey: true }).defaultPrevented, false);
   await flush();
+  assert.equal(dialog(page), null);
   assert.deepEqual(host.requests, []);
 });
 
