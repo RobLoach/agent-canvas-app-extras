@@ -120,6 +120,7 @@ test("Alt+Delete says when it couldn't delete the conversation, and stays put", 
     if (options.method === 'DELETE') throw Object.assign(new Error('Not Found'), { status: 404 });
     return request(options);
   };
+  const errors = t.mock.method(console, 'error', () => {});
   const alerts = [];
   page.window.confirm = () => true;
   page.window.alert = (message) => alerts.push(message);
@@ -128,6 +129,37 @@ test("Alt+Delete says when it couldn't delete the conversation, and stays put", 
 
   assert.deepEqual(alerts, ["Couldn't delete this conversation."]);
   assert.deepEqual(host.navigations, []);
+  assert.deepEqual(rejections, []);
+  assert.equal(errors.mock.callCount(), 0, 'handled, so not logged');
+});
+
+test('logs a shortcut that fails, as it throws or rejects', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  const rejections = [];
+  const onRejection = (reason) => rejections.push(reason);
+  process.on('unhandledRejection', onRejection);
+  t.after(() => process.off('unhandledRejection', onRejection));
+  const errors = t.mock.method(console, 'error', () => {});
+  const failure = new Error('Navigation failed');
+  host.navigate = () => {
+    throw failure;
+  };
+  page.window.confirm = () => true;
+  // Alt+N throws as it runs; Alt+Delete rejects after the delete.
+  press(page, 'Dead', { altKey: true, code: 'KeyN' });
+  press(page, 'Delete', { altKey: true });
+  await flush();
+
+  assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
+  assert.deepEqual(
+    errors.mock.calls.map(({ arguments: [, error] }) => error),
+    [failure, failure],
+  );
+  assert.match(errors.mock.calls[0].arguments[0], /^Extras: /);
   assert.deepEqual(rejections, []);
 });
 

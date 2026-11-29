@@ -2248,7 +2248,10 @@ function keyboardShortcuts(host) {
     const action = actionFor(event, typing(event.target));
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
-    Promise.resolve(action()).catch(() => {});
+    // A shortcut that fails, as it throws or rejects, says so in the console.
+    new Promise((resolve) => resolve(action())).catch((error) =>
+      console.error('Extras: a keyboard shortcut failed.', error),
+    );
   }
 
   window.addEventListener('keydown', onKeyDown, true);
