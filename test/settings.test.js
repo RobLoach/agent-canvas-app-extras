@@ -388,7 +388,21 @@ test('offers how often to check for changes, every 10 seconds by default', async
   assert.equal(select.value, '10s');
   assert.deepEqual(
     [...select.options].map((option) => option.textContent),
-    ['5 seconds', '10 seconds', '20 seconds', '30 seconds', '1 minute', '2 minutes', '3 minutes', '5 minutes'],
+    [
+      'Disabled',
+      '5 seconds',
+      '10 seconds',
+      '20 seconds',
+      '30 seconds',
+      '1 minute',
+      '2 minutes',
+      '3 minutes',
+      '5 minutes',
+      '10 minutes',
+      '30 minutes',
+      '1 hour',
+      '6 hours',
+    ],
   );
   assert.equal(select.closest('section').querySelector('h3').textContent, 'Notifications');
 });
