@@ -105,6 +105,30 @@ test('redraws the switches when another tab changes the settings', async (t) => 
   assert.equal(switchFor(page, 'wideChat').checked, true);
 });
 
+test('keeps focus on a switch when another tab changes the settings', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL });
+  await openSettings(page);
+  switchFor(page, 'tabStatus').focus();
+
+  await page.changeSettings({ wideChat: true });
+  assert.equal(page.document.activeElement, switchFor(page, 'tabStatus'));
+});
+
+test('moves focus between Reset settings and Undo', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true } });
+  await openSettings(page);
+  const button = (id) => page.document.querySelector(`[data-testid="extras-${id}"]`);
+
+  button('reset-settings').focus();
+  button('reset-settings').click();
+  await flush();
+  assert.equal(page.document.activeElement, button('undo-reset'));
+
+  button('undo-reset').click();
+  await flush();
+  assert.equal(page.document.activeElement, button('reset-settings'));
+});
+
 test('saves and applies a switch', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL });
   await openSettings(page);
@@ -130,12 +154,39 @@ test('turns notifications back off when the browser denies permission', async (t
   assert.equal(stored(page).notifications, false);
 });
 
-test('explains when notifications are on but permission was revoked', async (t) => {
+test('shows notifications Off while blocked, keeping the setting On', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
   page.permission = 'denied';
   await openSettings(page);
 
+  assert.equal(switchFor(page, 'notifications').checked, false);
+  assert.match(hintFor(page, 'notifications'), /blocked/);
+  assert.equal(stored(page).notifications, true);
+
+  // Allowed again in the browser, the switch follows on the next redraw.
+  page.permission = 'granted';
+  await page.changeSettings({ notifications: true, wideChat: true });
   assert.equal(switchFor(page, 'notifications').checked, true);
+});
+
+test('shows notifications On when they are on and allowed', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
+  page.permission = 'granted';
+  await openSettings(page);
+
+  assert.equal(switchFor(page, 'notifications').checked, true);
+  assert.doesNotMatch(hintFor(page, 'notifications'), /blocked/);
+});
+
+test('keeps notifications Off when turned on while blocked', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
+  page.permission = 'denied';
+  page.permissionAnswer = 'denied';
+  await openSettings(page);
+
+  switchFor(page, 'notifications').click();
+  await flush();
+  assert.equal(switchFor(page, 'notifications').checked, false);
   assert.match(hintFor(page, 'notifications'), /blocked/);
 });
 

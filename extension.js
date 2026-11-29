@@ -2347,8 +2347,10 @@ function buildSwitch(item, onChange) {
     track.className = `${TRACK_CLASS} ${input.checked ? TRACK_ON_CLASS : TRACK_OFF_CLASS}`;
     track.firstElementChild.className = `${THUMB_CLASS} ${input.checked ? THUMB_ON_CLASS : THUMB_OFF_CLASS}`;
   };
-  input.checked = settings[item.key];
-  hint.textContent = (input.checked && item.check?.()) || item.description;
+  // A switch that can't work shows Off, keeping its setting for when it can.
+  const blocked = settings[item.key] && item.check?.();
+  input.checked = settings[item.key] && !blocked;
+  hint.textContent = blocked || item.description;
   render();
   input.addEventListener('change', async () => {
     const problem = input.checked && enable ? await enable() : null;
@@ -2496,8 +2498,12 @@ function settingsPage(host, onChange) {
     onChange(next);
   };
 
-  function render() {
+  // Redraws the page, keeping focus where it was, e.g. on a switch another
+  // tab turned, or moving it to focusTo, as Reset and Undo hand it over.
+  function render(focusTo) {
     if (!list) return;
+    const active = document.activeElement;
+    const focused = list.contains(active) && (focusTo ?? active.dataset.testid);
     showShortcutsButton = textButton('extras-show-shortcuts', 'Show keyboard shortcuts', () =>
       showShortcuts?.(),
     );
@@ -2513,16 +2519,13 @@ function settingsPage(host, onChange) {
         ...(group === 'Chat' ? [showShortcutsButton] : []),
       ),
     );
-    const reset = el(
-      'div',
-      'flex flex-wrap items-center gap-3',
-      textButton('extras-reset-settings', 'Reset settings', () => {
-        const before = settings;
-        change(null);
-        beforeReset = before;
-        render();
-      }),
-    );
+    const resetButton = textButton('extras-reset-settings', 'Reset settings', () => {
+      const before = settings;
+      change(null);
+      beforeReset = before;
+      render('extras-undo-reset');
+    });
+    const reset = el('div', 'flex flex-wrap items-center gap-3', resetButton);
     if (beforeReset) {
       const status = el('span', 'text-sm text-tertiary-light', 'Every setting is back to its default.');
       status.setAttribute('role', 'status');
@@ -2530,12 +2533,15 @@ function settingsPage(host, onChange) {
         status,
         textButton('extras-undo-reset', 'Undo', () => {
           change(beforeReset);
-          render();
+          render('extras-reset-settings');
         }),
       );
     }
     checkIntervalChoice.hidden = !checking();
     list.replaceChildren(...groups, reset);
+    // A control that's gone leaves focus on Reset.
+    if (!focused) return;
+    (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });
   }
 
   function mount({ container }) {
