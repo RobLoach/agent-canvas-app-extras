@@ -84,6 +84,35 @@ test('closes the drawer as a modal dialog, as newer Canvases render it', async (
   assert.equal(counts.close, 1);
 });
 
+test("a swipe right anywhere on a conversation's chat opens the sidebar", async (t) => {
+  const CHAT = '<div data-testid="chat-scroll-container"><p id="message"></p></div>';
+  const COMPOSER = '<div data-testid="chat-input"><textarea id="field"></textarea></div>';
+  const { page } = await start(t, { body: MENU + CHAT + COMPOSER, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 150, to: 300, target: page.document.getElementById('message') });
+  assert.equal(counts.menu, 1);
+  // Not from the message box, or the other way.
+  await swipe(page, { from: 150, to: 300, target: page.document.getElementById('field') });
+  await swipe(page, { from: 300, to: 150, target: page.document.getElementById('message') });
+  assert.equal(counts.menu, 1);
+
+  // Nor once it's open.
+  page.document.body.insertAdjacentHTML('beforeend', DRAWER);
+  await swipe(page, { from: 150, to: 300, target: page.document.getElementById('message') });
+  assert.equal(counts.menu, 1);
+});
+
+test('on wide screens, a swipe right on the chat expands the collapsed rail', async (t) => {
+  const CHAT = '<div data-testid="chat-scroll-container"><p id="message"></p></div>';
+  const { page } = await start(t, { body: rail(true) + CHAT, settings: ON });
+  screen(page, true);
+  const counts = clicks(page);
+  await swipe(page, { from: 400, to: 600, target: page.document.getElementById('message') });
+
+  assert.equal(counts.collapse, 1);
+});
+
 test('on phones, only a quick sideways swipe from the edge opens the drawer', async (t) => {
   const { page } = await start(t, { body: MENU, settings: ON });
   screen(page, false);

@@ -64,7 +64,7 @@ export const SWITCHES = [
     key: 'swipeSidebar',
     group: 'Sidebar',
     label: 'Swipe sidebar',
-    description: 'Swipe from the left edge to open the sidebar, and back to close it.',
+    description: 'Swipe right from the left edge or the chat to open the sidebar, and back to close it.',
   },
   {
     key: 'tabStatus',

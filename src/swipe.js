@@ -1,9 +1,12 @@
 // Swipe sidebar: a one-finger swipe opens and closes Canvas's sidebar, by
 // pressing its own buttons. On phones, a swipe right from the screen's left
-// edge opens its drawer and a swipe left closes it. On wider touch screens, a
-// swipe right from the edge or the collapsed rail expands the sidebar, and a
-// swipe left on it collapses it.
+// edge, or anywhere on a conversation's chat, opens its drawer and a swipe
+// left closes it. On wider touch screens, a swipe right from there or the
+// collapsed rail expands the sidebar, and a swipe left on it collapses it.
+// The chat leaves out the message box, and the side panel, whose editor and
+// terminal scroll sideways their own way.
 
+import { CHAT } from './collapse-activity.js';
 import { CANVAS_DIALOG } from './shortcuts.js';
 import { settings } from './settings.js';
 import { MOBILE_DRAWER } from './styles.js';
@@ -47,16 +50,18 @@ function scrollsAcross(target, right) {
   return false;
 }
 
+const opensFrom = (start) => start.x <= EDGE_PX || !!start.target.closest?.(CHAT);
+
 function buttonFor(start, opening) {
   if (wide()) {
     const rail = document.querySelector(SIDEBAR_RAIL);
     const collapsed = rail?.dataset.collapsed === 'true';
-    const onRail = rail?.contains(start.target) || (opening && start.x <= EDGE_PX);
+    const onRail = rail?.contains(start.target) || (opening && opensFrom(start));
     return opening === collapsed && onRail ? rail.querySelector(COLLAPSE_TOGGLE) : null;
   }
   const open = document.querySelector(MOBILE_DRAWER_OPEN);
   if (!opening) return open?.querySelector(MOBILE_DRAWER_CLOSE) ?? null;
-  return open || start.x > EDGE_PX ? null : document.querySelector(MOBILE_MENU_TOGGLE);
+  return open || !opensFrom(start) ? null : document.querySelector(MOBILE_MENU_TOGGLE);
 }
 
 export function swipeSidebar() {

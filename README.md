@@ -39,7 +39,7 @@ On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>�
 | :-- | :-- |
 | **Hide command search** | Hides the "Search commands" button at the top of the sidebar. <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> still opens the command menu. |
 | **Hide update notice** | Hides the "New Version Available" box at the bottom of the sidebar. |
-| **Swipe sidebar** | On touch screens, a swipe right from the screen's left edge opens the sidebar, and a swipe left on it closes it. A quick flick works too. In Safari's tabs, the browser may take an edge swipe as Back first. |
+| **Swipe sidebar** | On touch screens, a swipe right from the screen's left edge, or anywhere on a conversation's chat, opens the sidebar, and a swipe left on it closes it. A quick flick works too. In Safari's tabs, the browser may take an edge swipe as Back first. |
 
 ### Notifications
 
