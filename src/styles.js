@@ -1,5 +1,5 @@
-// Features that are only a style: Wide canvas, Mobile fixes and the
-// accessibility settings.
+// Features that are only a style: Wide canvas, Focused new chat, the
+// sidebar's Hide switches, Mobile fixes and the accessibility settings.
 
 import { removeElement, setStyle } from './dom.js';
 import { settings, SWITCHES } from './settings.js';
@@ -16,6 +16,17 @@ export const HOME_HEADING =
   '[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"])';
 export const FOCUSED_NEW_CHAT_CSS = `
 ${HOME_HEADING} { display: none; }`;
+
+// The sidebar (shown on wide screens, and in the drawer on phones) starts
+// with a Search commands button, a direct child of its flex nav, so its gap
+// goes with it; Ctrl/Cmd+K still opens the command menu. Its footer starts
+// with Canvas's version tile, shown there only when there's a new version.
+export const COMMAND_SEARCH = '[data-testid="command-menu-trigger"]';
+export const HIDE_COMMAND_SEARCH_CSS = `
+${COMMAND_SEARCH} { display: none; }`;
+export const UPDATE_NOTICE = '[data-testid="agent-canvas-version-tile"]';
+export const HIDE_UPDATE_NOTICE_CSS = `
+${UPDATE_NOTICE} { display: none; }`;
 
 // Canvas's dialogs (ModalBackdrop: a fixed backdrop, then the content)
 // centre fixed-width content with no height limit, so on a phone a tall or

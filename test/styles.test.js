@@ -84,6 +84,71 @@ describe('Focused new chat', () => {
   });
 });
 
+describe('Sidebar switches', () => {
+  // Canvas's sidebar, as it renders on wide screens and in the phone drawer:
+  // its nav, starting with the Search commands button, and its footer,
+  // starting with the version tile while there's a new version.
+  const sidebar = (id, attributes) => `
+    <aside ${attributes} class="relative flex flex-col min-h-0">
+      <div class="flex min-h-0 flex-1 flex-col">
+        <nav id="${id}-nav" class="flex flex-col gap-0.5 w-full shrink-0 items-stretch pr-2.5">
+          <button type="button" id="${id}-search" data-testid="command-menu-trigger" aria-label="Search commands" class="flex h-9 min-h-9 min-w-0 items-center rounded-md text-sm leading-5 w-full gap-2 px-2.5 overflow-hidden group justify-between border border-border-subtle bg-surface/50"><span class="flex min-w-0 items-center gap-2"><span class="flex h-9 w-4.5 shrink-0 items-center justify-center text-muted" aria-hidden="true"><svg class="lucide lucide-search"></svg></span><span class="min-w-0 truncate">Search commands</span></span><kbd class="rounded-md border border-border bg-black/20 px-1.5 py-0.5 command-menu-trigger-hint font-semibold uppercase text-text-dim">Ctrl+K</kbd></button>
+          <a id="${id}-new-chat" data-testid="sidebar-conversations-link" href="/conversations" class="flex h-9 min-h-9">New Chat</a>
+        </nav>
+        <div id="${id}-footer" class="flex flex-col items-stretch max-w-none box-border shrink-0 gap-2 -ml-2.5 w-[calc(100%+0.625rem)] border-t border-border pt-2 px-2.5">
+          <button type="button" id="${id}-update" data-testid="agent-canvas-version-tile" aria-label="Open Agent Canvas version details" class="flex w-full items-center gap-3 rounded-md border border-border bg-base-secondary px-3 py-2 text-left"><span class="min-w-0 flex-1"><span class="block truncate text-sm font-semibold leading-5 text-contrast">New Version Available</span><span class="flex min-w-0 items-center gap-1.5 truncate text-xs leading-5"><span class="text-muted">Version</span><span class="truncate text-contrast">1.2.0</span></span></span><svg class="lucide lucide-circle-arrow-up size-5 shrink-0" aria-hidden="true"></svg></button>
+          <div id="${id}-backend" class="relative flex items-center gap-2 w-full"><div data-testid="backend-selector"></div></div>
+        </div>
+      </div>
+    </aside>`;
+  const BODY =
+    sidebar('wide', 'aria-label="Sidebar navigation"') +
+    sidebar('drawer', 'aria-label="Sidebar navigation" data-testid="sidebar-mobile-drawer"');
+  const STYLES = {
+    hideCommandSearch: 'openhands-extras-hide-command-search',
+    hideUpdateNotice: 'openhands-extras-hide-update-notice',
+  };
+  const hidden = (page, style, id) => styleRule(page, style, id)?.style.display === 'none';
+  const UNTOUCHED = ['nav', 'new-chat', 'footer', 'backend'];
+
+  test('the sidebar switches are off by default', async (t) => {
+    const { page } = await start(t, { body: BODY });
+
+    for (const id of Object.values(STYLES)) assert.equal(page.document.getElementById(id), null, id);
+  });
+
+  test('Hide command search hides only the Search commands button', async (t) => {
+    const page = setupPage(t, { body: BODY, settings: { hideCommandSearch: true } });
+    const dispose = await activateExtension(page, fakeHost());
+
+    for (const where of ['wide', 'drawer']) {
+      assert.ok(hidden(page, STYLES.hideCommandSearch, `${where}-search`), where);
+      for (const id of [...UNTOUCHED, 'update']) {
+        assert.equal(styleRule(page, STYLES.hideCommandSearch, `${where}-${id}`), undefined, id);
+      }
+    }
+    assert.equal(page.document.getElementById(STYLES.hideUpdateNotice), null);
+
+    dispose();
+    assert.equal(page.document.getElementById(STYLES.hideCommandSearch), null);
+  });
+
+  test('Hide update notice hides only the version tile', async (t) => {
+    const { page } = await start(t, { body: BODY, settings: { hideUpdateNotice: true } });
+
+    for (const where of ['wide', 'drawer']) {
+      assert.ok(hidden(page, STYLES.hideUpdateNotice, `${where}-update`), where);
+      for (const id of [...UNTOUCHED, 'search']) {
+        assert.equal(styleRule(page, STYLES.hideUpdateNotice, `${where}-${id}`), undefined, id);
+      }
+    }
+    assert.equal(page.document.getElementById(STYLES.hideCommandSearch), null);
+
+    await page.changeSettings({});
+    assert.equal(page.document.getElementById(STYLES.hideUpdateNotice), null);
+  });
+});
+
 describe('Mobile fixes', () => {
   // Canvas's ModalBackdrop and ManifestSubpageLayout, its shell, a button it
   // shows on hover, a conversation's hover preview, as they render, and this

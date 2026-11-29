@@ -22,12 +22,14 @@ import { FAVICON_LINKS } from '../src/status.js';
 import { SAFE_AREA_ROOT, VIEWPORT_META } from '../src/installable.js';
 import { appSidebarLink, CUSTOMIZE_APPS_LINK } from '../src/pages.js';
 import {
+  COMMAND_SEARCH,
   FULL_HEIGHT_ROOT,
   HOME_HEADING,
   HOVER_PREVIEW,
   MOBILE_DRAWER,
   MOBILE_NAV_LINK,
   MODAL_FRAME,
+  UPDATE_NOTICE,
   WIDE_CHAT,
 } from '../src/styles.js';
 
@@ -52,6 +54,8 @@ const SELECTORS = [
   { name: 'Conversation card titles', selector: CARD_TITLE, pages: SIDEBAR, always: true },
   { name: 'Conversation hover preview', selector: HOVER_PREVIEW, pages: SIDEBAR, always: false },
   { name: 'App settings sidebar link', selector: appSidebarLink(APP_NAME), pages: ['home'], always: false },
+  { name: 'Search commands button', selector: COMMAND_SEARCH, pages: SIDEBAR, always: true },
+  { name: 'Update notice', selector: UPDATE_NOTICE, pages: SIDEBAR, always: false },
   { name: 'Message box', selector: COMPOSER, pages: SIDEBAR, always: true },
   { name: 'New chat heading', selector: HOME_HEADING, pages: ['home'], always: true },
   { name: 'Chat container', selector: CHAT, pages: ['conversation'], always: true },

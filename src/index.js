@@ -21,6 +21,8 @@ import { installableApp } from './installable.js';
 import {
   CLEAR_FOCUS_CSS,
   FOCUSED_NEW_CHAT_CSS,
+  HIDE_COMMAND_SEARCH_CSS,
+  HIDE_UPDATE_NOTICE_CSS,
   fontSize,
   BIGGER_TAP_TARGETS_CSS,
   MOBILE_FIXES_CSS,
@@ -82,6 +84,8 @@ export function activate(host) {
     settingsView,
     styleSwitch('wideChat', WIDE_CHAT_CSS),
     styleSwitch('focusedNewChat', FOCUSED_NEW_CHAT_CSS),
+    styleSwitch('hideCommandSearch', HIDE_COMMAND_SEARCH_CSS),
+    styleSwitch('hideUpdateNotice', HIDE_UPDATE_NOTICE_CSS),
     styleSwitch('mobileFixes', MOBILE_FIXES_CSS),
     fontSize(),
     styleSwitch('reduceMotion', REDUCE_MOTION_CSS),

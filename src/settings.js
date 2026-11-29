@@ -15,7 +15,7 @@ import {
 // status is 'follow' for a feature that needs conversation statuses, and
 // 'count' for one that also needs how many conversations need your input.
 // The settings page lists them under their group, in this order.
-export const SWITCH_GROUPS = ['Chat', 'Notifications', 'Accessibility', 'Phone and app'];
+export const SWITCH_GROUPS = ['Chat', 'Sidebar', 'Notifications', 'Accessibility', 'Phone and app'];
 export const SWITCHES = [
   {
     key: 'wideChat',
@@ -47,6 +47,18 @@ export const SWITCHES = [
     group: 'Chat',
     label: 'Keyboard shortcuts',
     description: 'Get around with the keyboard (press ? to see the keys).',
+  },
+  {
+    key: 'hideCommandSearch',
+    group: 'Sidebar',
+    label: 'Hide command search',
+    description: 'Hide the Search commands button. Ctrl+K still opens it.',
+  },
+  {
+    key: 'hideUpdateNotice',
+    group: 'Sidebar',
+    label: 'Hide update notice',
+    description: 'Hide the New Version Available box in the sidebar.',
   },
   {
     key: 'tabStatus',

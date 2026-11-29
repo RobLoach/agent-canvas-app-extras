@@ -14,6 +14,13 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 | **Responsive tables** | Wraps a table's cells when it's too wide for the chat, and stacks its rows if that's not enough. |
 | **Keyboard shortcuts** | <kbd>?</kbd> lists them, <kbd>/</kbd> focuses the message box, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> open the previous or next conversation and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> the next one waiting for your confirmation, found by one search of the Agent Server, or unread, and <kbd>Alt</kbd>+<kbd>Delete</kbd> deletes the open conversation once you confirm, all even from the message box, and <kbd>Alt</kbd>+<kbd>N</kbd> starts a new chat. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest. |
 
+### Sidebar
+
+| Name | What it does |
+| :-- | :-- |
+| **Hide command search** | Hides the "Search commands" button at the top of the sidebar. <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> still opens the command menu. |
+| **Hide update notice** | Hides the "New Version Available" box at the bottom of the sidebar. |
+
 ### Notifications
 
 | Name | What it does |
