@@ -1,6 +1,7 @@
 // Built from src/ by `npm run build`; edit those files instead.
 // Helpers for the elements this app adds to Canvas's page, and the classes
 // it borrows from Canvas's own components.
+// Also in openhands-app-voice; keep the two in step.
 
 const THINKING_ATTR = 'data-extras-thinking';
 const UNREAD_ATTR = 'data-extras-unread';
@@ -90,6 +91,7 @@ const toggleAttr = (element, name, on) => {
 };
 
 // What this app keeps in the browser's localStorage.
+// Also in openhands-app-voice; keep the two in step.
 
 const STORAGE_KEY = 'openhands-extras:settings';
 const UNSEEN_KEY = 'openhands-extras:unseen';
@@ -567,10 +569,10 @@ function saveSettings(next) {
 // need them.
 
 
-// Status and unread checks run together, sharing one request, at most once
-// per Check for changes every, and poll that often while a run is going,
-// while counting the conversations waiting for confirmation, and for the
-// sidebar's changes.
+// The time between checks, from Check for changes every. Status and unread
+// checks run together, sharing one request, at most this often, and poll this
+// often while a run is going, while counting the conversations waiting for
+// confirmation, and while Unread markers is on.
 const checkMs = () => optionValue('checkInterval') ?? 10000;
 
 // The most ids the Agent Server takes in one request.
@@ -1425,8 +1427,9 @@ function watchCollapseActivity(statusOf) {
   let toggles = new WeakMap();
   // Whether the last stretch pulses, for the open conversation running.
   let pulsing = false;
-  // The chat, found again only once Canvas replaces it, and whether each row is one to fold, by row: a row's title doesn't
-  // change once Canvas renders it.
+  // The chat, found again only once Canvas replaces it, and whether each row
+  // is one to fold, by row: a row's title doesn't change once Canvas renders
+  // it.
   let chat = null;
   let foldRows = new WeakMap();
   // Each chat item as last read, read again only once it changes, so a
@@ -2168,8 +2171,8 @@ function styleSwitch(key, css) {
 }
 
 // A question on screen, as Canvas asks before deleting a conversation, for
-// Alt+Delete to ask, in place of the browser's own confirm(). It's the
-// Voice app's, so both apps ask alike.
+// Alt+Delete to ask, in place of the browser's own confirm().
+// Also in openhands-app-voice; keep the two in step.
 
 
 const DIALOG_ID = 'openhands-extras-dialog';
@@ -2372,13 +2375,14 @@ function keyboardShortcuts(host) {
     selection?.addRange(range);
   }
 
-  // The sidebar's conversations, in order, from the open one, by their own
-  // links, which carry Canvas's backend.
+  // Opens a conversation by its sidebar link, which carries Canvas's backend.
   function open(url) {
     const basePath = new URL(canvasBase()).pathname;
     host.navigate(`/${(url.pathname + url.search).slice(basePath.length)}`);
   }
 
+  // The sidebar conversation step after the open one, or the first or last
+  // when none is open.
   function openNeighbour(step) {
     const conversations = sidebarConversations();
     if (!conversations.length) return;

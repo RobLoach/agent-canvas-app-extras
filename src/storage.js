@@ -1,4 +1,5 @@
 // What this app keeps in the browser's localStorage.
+// Also in openhands-app-voice; keep the two in step.
 
 export const STORAGE_KEY = 'openhands-extras:settings';
 export const UNSEEN_KEY = 'openhands-extras:unseen';

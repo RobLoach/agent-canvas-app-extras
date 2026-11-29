@@ -128,7 +128,7 @@ const checking = () =>
 // serves under /extensions/<app name>/ and links from its sidebar. The link
 // is hidden there and goes under Apps in Customize's menu instead.
 export const SETTINGS_PAGE = 'settings';
-export const pageHref = (name, page) => `/extensions/${name}/${page}`;
+const pageHref = (name, page) => `/extensions/${name}/${page}`;
 export const appSidebarLink = (name) =>
   `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
 export const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
@@ -183,7 +183,7 @@ const CUSTOMIZE_ITEMS = [
 ];
 
 // A link to a Canvas path, which Canvas's router follows on a plain click.
-export function canvasLink(host, path, className, text = '') {
+function canvasLink(host, path, className, text = '') {
   const link = el('a', className, text);
   link.href = new URL(path.slice(1), canvasBase()).href;
   link.addEventListener('click', (event) => {

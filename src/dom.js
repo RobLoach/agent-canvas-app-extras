@@ -1,5 +1,6 @@
 // Helpers for the elements this app adds to Canvas's page, and the classes
 // it borrows from Canvas's own components.
+// Also in openhands-app-voice; keep the two in step.
 
 export const THINKING_ATTR = 'data-extras-thinking';
 export const UNREAD_ATTR = 'data-extras-unread';

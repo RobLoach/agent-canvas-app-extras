@@ -1,6 +1,6 @@
 // A question on screen, as Canvas asks before deleting a conversation, for
-// Alt+Delete to ask, in place of the browser's own confirm(). It's the
-// Voice app's, so both apps ask alike.
+// Alt+Delete to ask, in place of the browser's own confirm().
+// Also in openhands-app-voice; keep the two in step.
 
 import { el, FOCUS_RING, OWN_ATTR } from './dom.js';
 

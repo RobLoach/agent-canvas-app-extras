@@ -123,8 +123,9 @@ export function watchCollapseActivity(statusOf) {
   let toggles = new WeakMap();
   // Whether the last stretch pulses, for the open conversation running.
   let pulsing = false;
-  // The chat, found again only once Canvas replaces it, and whether each row is one to fold, by row: a row's title doesn't
-  // change once Canvas renders it.
+  // The chat, found again only once Canvas replaces it, and whether each row
+  // is one to fold, by row: a row's title doesn't change once Canvas renders
+  // it.
   let chat = null;
   let foldRows = new WeakMap();
   // Each chat item as last read, read again only once it changes, so a

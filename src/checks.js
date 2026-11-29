@@ -4,10 +4,10 @@
 import { conversationKey } from './canvas.js';
 import { optionValue } from './settings.js';
 
-// Status and unread checks run together, sharing one request, at most once
-// per Check for changes every, and poll that often while a run is going,
-// while counting the conversations waiting for confirmation, and for the
-// sidebar's changes.
+// The time between checks, from Check for changes every. Status and unread
+// checks run together, sharing one request, at most this often, and poll this
+// often while a run is going, while counting the conversations waiting for
+// confirmation, and while Unread markers is on.
 export const checkMs = () => optionValue('checkInterval') ?? 10000;
 
 // The most ids the Agent Server takes in one request.

@@ -106,13 +106,14 @@ export function keyboardShortcuts(host) {
     selection?.addRange(range);
   }
 
-  // The sidebar's conversations, in order, from the open one, by their own
-  // links, which carry Canvas's backend.
+  // Opens a conversation by its sidebar link, which carries Canvas's backend.
   function open(url) {
     const basePath = new URL(canvasBase()).pathname;
     host.navigate(`/${(url.pathname + url.search).slice(basePath.length)}`);
   }
 
+  // The sidebar conversation step after the open one, or the first or last
+  // when none is open.
   function openNeighbour(step) {
     const conversations = sidebarConversations();
     if (!conversations.length) return;

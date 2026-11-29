@@ -3,6 +3,7 @@
 // and Customize > Apps. CANVAS_URL is Canvas's address, CANVAS_API_KEY its
 // session API key (or ~/.openhands/agent-canvas/api-key.txt) and
 // CANVAS_CONVERSATION the conversation to open, the sidebar's first by default.
+// Also in openhands-app-voice; keep the two in step.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
