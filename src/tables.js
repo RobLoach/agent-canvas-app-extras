@@ -12,8 +12,10 @@ const TABLE_ATTR = 'data-extras-table';
 // only if it's still too wide with TABLE_STACKED instead. Each stacked cell
 // carries its column's heading in data-th, floated into the cell's padding
 // so the cell's own text, bold, code and links flow as one paragraph beside
-// it. These undo Canvas's widths, borders and nowrap, and rule a line between
-// rows.
+// it. The label column is at most 8em, or 30% of a narrow table, measured in
+// the table's cqi as the float's percentages would be the cell's; headings
+// wrap between words, and a cell without one keeps its full width. These
+// undo Canvas's widths, borders and nowrap, and rule a line between rows.
 const MARKDOWN_TABLE = '[data-testid="markdown-table-scroll"] > table';
 const TABLE_WRAPPED = 'extras-wrapped';
 const TABLE_STACKED = 'extras-stacked';
@@ -22,15 +24,17 @@ const STACKED = `[${TABLE_ATTR}].${TABLE_STACKED}`;
 const RESPONSIVE_TABLES_CSS = `
 ${WRAPPED} { width: auto; }
 ${STACKED}, ${STACKED} tbody, ${STACKED} tr { display: block; }
-${STACKED} { width: 100%; min-width: 0; }
+${STACKED} { width: 100%; min-width: 0; container-type: inline-size; }
 ${STACKED} thead, ${STACKED} tbody th { display: none; }
 ${STACKED} tbody td {
   display: flow-root; max-width: none; white-space: normal; border: none;
-  padding-left: calc(8em + 1.5rem);
+  --extras-label: min(8em, 30cqi);
 }
-${STACKED} tbody td::before {
-  content: attr(data-th); float: left; width: 8em; margin-left: calc(-8em - 0.75rem);
-  font-weight: 600; overflow-wrap: anywhere;
+${STACKED} tbody td[data-th]:not([data-th=""]) { padding-left: calc(var(--extras-label) + 1.5rem); }
+${STACKED} tbody td[data-th]:not([data-th=""])::before {
+  content: attr(data-th); float: left; width: var(--extras-label);
+  margin-left: calc(-1 * var(--extras-label) - 0.75rem);
+  font-weight: 600; overflow-wrap: break-word;
 }
 ${STACKED} tbody tr + tr td:first-child {
   border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);

@@ -203,3 +203,19 @@ test("lets a stacked cell's text, bold, code and links flow as one paragraph", a
   assert.ok(rules.some((rule) => rule.style.display === 'flow-root'));
   assert.ok(rules.every((rule) => !/flex|grid/.test(rule.style.display)));
 });
+
+test('gives a cell without a heading no label, and its full width', async (t) => {
+  const page = openChat(t, { wide: 500 });
+  const table = page.table('wide');
+  table.tHead.rows[0].cells[0].textContent = ' ';
+  table.tBodies[0].rows[0].insertAdjacentHTML('beforeend', '<td>Extra</td>');
+  await activateExtension(page, fakeHost());
+
+  assert.deepEqual(labels(page, 'wide'), ['', 'Status', null, '', 'Status']);
+  const padded = (cell) =>
+    [...style(page).sheet.cssRules].some((rule) => rule.style.paddingLeft && cell.matches(rule.selectorText));
+  const [blank, status, extra] = table.tBodies[0].rows[0].cells;
+  assert.equal(padded(status), true);
+  assert.equal(padded(blank), false);
+  assert.equal(padded(extra), false);
+});
