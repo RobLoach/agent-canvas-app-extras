@@ -38,6 +38,7 @@ const SWITCH_KEYS = [
   'keyboardShortcuts',
   'hideCommandSearch',
   'hideUpdateNotice',
+  'swipeSidebar',
   'tabStatus',
   'notifications',
   'notificationSounds',

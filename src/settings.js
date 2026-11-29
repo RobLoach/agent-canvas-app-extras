@@ -61,6 +61,12 @@ export const SWITCHES = [
     description: 'Hide the New Version Available box in the sidebar.',
   },
   {
+    key: 'swipeSidebar',
+    group: 'Sidebar',
+    label: 'Swipe sidebar',
+    description: 'Swipe from the left edge to open the sidebar, and back to close it.',
+  },
+  {
     key: 'tabStatus',
     group: 'Notifications',
     status: 'count',

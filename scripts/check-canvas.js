@@ -33,6 +33,7 @@ import {
   UPDATE_NOTICE,
   WIDE_CHAT,
 } from '../src/styles.js';
+import { COLLAPSE_TOGGLE, MOBILE_DRAWER_CLOSE, MOBILE_MENU_TOGGLE, SIDEBAR_RAIL } from '../src/swipe.js';
 
 const { name: APP_NAME } = JSON.parse(
   readFileSync(new URL('../canvas-extension.json', import.meta.url), 'utf8'),
@@ -69,6 +70,10 @@ const SELECTORS = [
   { name: 'Dialog frames', selector: MODAL_FRAME, pages: SIDEBAR, always: false },
   { name: 'Mobile navbar links', selector: MOBILE_NAV_LINK, pages: SIDEBAR, always: false },
   { name: 'Mobile sidebar drawer', selector: MOBILE_DRAWER, pages: SIDEBAR, always: false },
+  { name: 'Mobile drawer close button', selector: MOBILE_DRAWER_CLOSE, pages: SIDEBAR, always: false },
+  { name: 'Mobile menu button', selector: MOBILE_MENU_TOGGLE, pages: SIDEBAR, always: false },
+  { name: 'Sidebar rail', selector: SIDEBAR_RAIL, pages: SIDEBAR, always: true },
+  { name: 'Sidebar collapse toggle', selector: COLLAPSE_TOGGLE, pages: SIDEBAR, always: true },
   { name: 'Customize Apps link', selector: CUSTOMIZE_APPS_LINK, pages: ['apps'], always: true },
 ];
 
