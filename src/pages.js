@@ -7,8 +7,6 @@ import {
   OWN_ATTR,
   pageHeader,
   pageSection,
-  removeElement,
-  setStyle,
   textButton,
 } from './dom.js';
 import { canvasBase } from './canvas.js';
@@ -131,7 +129,6 @@ const checking = () =>
 // is hidden there and goes under Apps in Customize's menu instead.
 export const SETTINGS_PAGE = 'settings';
 export const pageHref = (name, page) => `/extensions/${name}/${page}`;
-const SIDEBAR_STYLE_ID = 'openhands-extras-sidebar';
 export const appSidebarLink = (name) =>
   `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
 export const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
@@ -225,15 +222,6 @@ function otherAppPages(name) {
     pages.set(path, [path, link.textContent.trim(), icon?.outerHTML ?? NAV_ICONS.apps]);
   }
   return [...pages.values()];
-}
-
-// Hide the settings page's sidebar link.
-export function sidebarLinks(name) {
-  const css = `${appSidebarLink(name)} { display: none !important; }`;
-  return {
-    refresh: () => setStyle(SIDEBAR_STYLE_ID, css),
-    dispose: () => removeElement(SIDEBAR_STYLE_ID),
-  };
 }
 
 // Add the settings page under Apps in Customize's menu, in its desktop

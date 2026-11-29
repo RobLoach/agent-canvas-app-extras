@@ -2,15 +2,13 @@
 // need them.
 
 import { conversationKey } from './canvas.js';
-import { settings, SWITCHES } from './settings.js';
+import { optionValue } from './settings.js';
 
 // Status and unread checks run together, sharing one request, at most once
 // per Check for changes every, and poll that often while a run is going,
 // while counting the conversations waiting for confirmation, and for the
 // sidebar's changes.
-const CHECK_INTERVALS = SWITCHES.find(({ key }) => key === 'checkInterval').options;
-export const checkMs = () =>
-  CHECK_INTERVALS.find(([value]) => value === settings.checkInterval)?.[2] ?? 10000;
+export const checkMs = () => optionValue('checkInterval') ?? 10000;
 
 // The most ids the Agent Server takes in one request.
 const MAX_IDS = 99;

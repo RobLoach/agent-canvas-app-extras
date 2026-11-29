@@ -1,20 +1,20 @@
-// Features that are only a style: Wide canvas, Focused new chat, the
+// Features that are only a style: Wide chat, Focused new chat, the
 // sidebar's Hide switches, Mobile fixes and the accessibility settings.
 
 import { removeElement, setStyle } from './dom.js';
-import { settings, SWITCHES } from './settings.js';
+import { optionValue, settings } from './settings.js';
 
 // The chat thread is the only max-w-200 element that is also h-full, so the
 // Customize, Settings and home launcher columns keep their width. Unlayered
 // CSS beats Tailwind's @layer utilities regardless of specificity.
 export const WIDE_CHAT = '[data-agent-server-ui] .max-w-200.h-full.min-h-0';
-export const WIDE_CHAT_CSS = `${WIDE_CHAT} { max-width: none; }`;
+const WIDE_CHAT_CSS = `${WIDE_CHAT} { max-width: none; }`;
 
 // The new chat page (HomeChatLauncher) puts its heading and tagline
 // (HomeHeaderTitle) above the message box, which stays where Canvas puts it.
 export const HOME_HEADING =
   '[data-testid="home-chat-launcher"] div:has(> div > [data-testid="home-header-subtitle"])';
-export const FOCUSED_NEW_CHAT_CSS = `
+const FOCUSED_NEW_CHAT_CSS = `
 ${HOME_HEADING} { display: none; }`;
 
 // The sidebar (shown on wide screens, and in the drawer on phones) starts
@@ -22,10 +22,10 @@ ${HOME_HEADING} { display: none; }`;
 // goes with it; Ctrl/Cmd+K still opens the command menu. Its footer starts
 // with Canvas's version tile, shown there only when there's a new version.
 export const COMMAND_SEARCH = '[data-testid="command-menu-trigger"]';
-export const HIDE_COMMAND_SEARCH_CSS = `
+const HIDE_COMMAND_SEARCH_CSS = `
 ${COMMAND_SEARCH} { display: none; }`;
 export const UPDATE_NOTICE = '[data-testid="agent-canvas-version-tile"]';
-export const HIDE_UPDATE_NOTICE_CSS = `
+const HIDE_UPDATE_NOTICE_CSS = `
 ${UPDATE_NOTICE} { display: none; }`;
 
 // Canvas's dialogs (ModalBackdrop: a fixed backdrop, then the content)
@@ -46,7 +46,7 @@ export const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
 export const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
 export const MOBILE_NAV_LINK = '[data-testid$="-navbar-mobile"] > a';
 export const MOBILE_DRAWER = '[data-testid="sidebar-mobile-drawer"]';
-export const MOBILE_FIXES_CSS = `
+const MOBILE_FIXES_CSS = `
 ${FULL_HEIGHT_ROOT} { height: 100dvh; }
 @media (hover: none) {
   [class*="hover:opacity-100"] { opacity: 1; }
@@ -67,23 +67,14 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
 
 // The page's root font size, which Canvas's rem-based sizes follow, from the
 // browser's own, so a size set there still counts.
-const FONT_STYLE_ID = 'openhands-extras-font-size';
-
-export function fontSize() {
-  const item = SWITCHES.find(({ key }) => key === 'fontSize');
-  return {
-    refresh() {
-      const size = item.options.find(([value]) => value === settings.fontSize)?.[2];
-      if (size) setStyle(FONT_STYLE_ID, `html { font-size: ${size}; }`);
-      else removeElement(FONT_STYLE_ID);
-    },
-    dispose: () => removeElement(FONT_STYLE_ID),
-  };
-}
+const fontSizeCss = () => {
+  const size = optionValue('fontSize');
+  return size ? `html { font-size: ${size}; }` : null;
+};
 
 // Animations end at once rather than not at all, as some of Canvas's wait
 // for theirs to end, e.g. before closing a panel.
-export const REDUCE_MOTION_CSS = `
+const REDUCE_MOTION_CSS = `
 *, *::before, *::after {
   animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
   animation-delay: 0s !important; transition-duration: 0.01ms !important;
@@ -92,7 +83,7 @@ export const REDUCE_MOTION_CSS = `
 
 // Canvas underlines some links only on hover, and takes the outline off many
 // controls, or draws a faint 1px ring.
-export const CLEAR_FOCUS_CSS = `
+const CLEAR_FOCUS_CSS = `
 a[href].hover\\:underline { text-decoration-line: underline; text-underline-offset: 2px; }
 :focus-visible {
   outline: 3px solid var(--color-focus, Highlight) !important; outline-offset: 2px !important;
@@ -100,18 +91,35 @@ a[href].hover\\:underline { text-decoration-line: underline; text-underline-offs
 
 // 44px, as WCAG 2.5.5 asks, for controls; inline links in text are left as
 // they are, as min-height doesn't apply to them.
-export const BIGGER_TAP_TARGETS_CSS = `
+const BIGGER_TAP_TARGETS_CSS = `
 @media (pointer: coarse) {
   button, [role="button"], a[href], select, summary { min-height: 2.75rem; }
   button[aria-label], [role="button"][aria-label] { min-width: 2.75rem; }
 }`;
 
-// A switch that's only a style, added while it's on, as
-// openhands-extras-<key in kebab case>.
+// The switches that are only a style, by key: their CSS, or what makes it
+// from the settings, or null for none.
+export const STYLE_SWITCHES = {
+  wideChat: WIDE_CHAT_CSS,
+  focusedNewChat: FOCUSED_NEW_CHAT_CSS,
+  hideCommandSearch: HIDE_COMMAND_SEARCH_CSS,
+  hideUpdateNotice: HIDE_UPDATE_NOTICE_CSS,
+  mobileFixes: MOBILE_FIXES_CSS,
+  fontSize: fontSizeCss,
+  reduceMotion: REDUCE_MOTION_CSS,
+  clearFocus: CLEAR_FOCUS_CSS,
+  biggerTapTargets: BIGGER_TAP_TARGETS_CSS,
+};
+
+// A style, added while it's on, as openhands-extras-<key in kebab case>.
 export function styleSwitch(key, css) {
   const id = `openhands-extras-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
   return {
-    refresh: () => (settings[key] ? setStyle(id, css) : removeElement(id)),
+    refresh() {
+      const style = typeof css === 'function' ? css() : settings[key] && css;
+      if (style) setStyle(id, style);
+      else removeElement(id);
+    },
     dispose: () => removeElement(id),
   };
 }

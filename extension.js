@@ -536,6 +536,12 @@ const DEFAULT_SETTINGS = Object.fromEntries(
 
 let settings = DEFAULT_SETTINGS;
 
+// What the chosen option of a switch with options stands for, e.g. the time
+// between checks.
+const optionValue = (key) =>
+  SWITCHES.find((item) => item.key === key)
+    .options.find(([value]) => value === settings[key])?.[2];
+
 // Each switch's stored value, or its default where there's none, or it's
 // not one of its choices.
 function loadSettings() {
@@ -565,9 +571,7 @@ function saveSettings(next) {
 // per Check for changes every, and poll that often while a run is going,
 // while counting the conversations waiting for confirmation, and for the
 // sidebar's changes.
-const CHECK_INTERVALS = SWITCHES.find(({ key }) => key === 'checkInterval').options;
-const checkMs = () =>
-  CHECK_INTERVALS.find(([value]) => value === settings.checkInterval)?.[2] ?? 10000;
+const checkMs = () => optionValue('checkInterval') ?? 10000;
 
 // The most ids the Agent Server takes in one request.
 const MAX_IDS = 99;
@@ -2039,7 +2043,7 @@ function installableApp(host) {
   };
 }
 
-// Features that are only a style: Wide canvas, Focused new chat, the
+// Features that are only a style: Wide chat, Focused new chat, the
 // sidebar's Hide switches, Mobile fixes and the accessibility settings.
 
 
@@ -2106,19 +2110,10 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
 
 // The page's root font size, which Canvas's rem-based sizes follow, from the
 // browser's own, so a size set there still counts.
-const FONT_STYLE_ID = 'openhands-extras-font-size';
-
-function fontSize() {
-  const item = SWITCHES.find(({ key }) => key === 'fontSize');
-  return {
-    refresh() {
-      const size = item.options.find(([value]) => value === settings.fontSize)?.[2];
-      if (size) setStyle(FONT_STYLE_ID, `html { font-size: ${size}; }`);
-      else removeElement(FONT_STYLE_ID);
-    },
-    dispose: () => removeElement(FONT_STYLE_ID),
-  };
-}
+const fontSizeCss = () => {
+  const size = optionValue('fontSize');
+  return size ? `html { font-size: ${size}; }` : null;
+};
 
 // Animations end at once rather than not at all, as some of Canvas's wait
 // for theirs to end, e.g. before closing a panel.
@@ -2145,12 +2140,29 @@ const BIGGER_TAP_TARGETS_CSS = `
   button[aria-label], [role="button"][aria-label] { min-width: 2.75rem; }
 }`;
 
-// A switch that's only a style, added while it's on, as
-// openhands-extras-<key in kebab case>.
+// The switches that are only a style, by key: their CSS, or what makes it
+// from the settings, or null for none.
+const STYLE_SWITCHES = {
+  wideChat: WIDE_CHAT_CSS,
+  focusedNewChat: FOCUSED_NEW_CHAT_CSS,
+  hideCommandSearch: HIDE_COMMAND_SEARCH_CSS,
+  hideUpdateNotice: HIDE_UPDATE_NOTICE_CSS,
+  mobileFixes: MOBILE_FIXES_CSS,
+  fontSize: fontSizeCss,
+  reduceMotion: REDUCE_MOTION_CSS,
+  clearFocus: CLEAR_FOCUS_CSS,
+  biggerTapTargets: BIGGER_TAP_TARGETS_CSS,
+};
+
+// A style, added while it's on, as openhands-extras-<key in kebab case>.
 function styleSwitch(key, css) {
   const id = `openhands-extras-${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
   return {
-    refresh: () => (settings[key] ? setStyle(id, css) : removeElement(id)),
+    refresh() {
+      const style = typeof css === 'function' ? css() : settings[key] && css;
+      if (style) setStyle(id, style);
+      else removeElement(id);
+    },
     dispose: () => removeElement(id),
   };
 }
@@ -2605,7 +2617,6 @@ const checking = () =>
 // is hidden there and goes under Apps in Customize's menu instead.
 const SETTINGS_PAGE = 'settings';
 const pageHref = (name, page) => `/extensions/${name}/${page}`;
-const SIDEBAR_STYLE_ID = 'openhands-extras-sidebar';
 const appSidebarLink = (name) =>
   `[data-testid="sidebar-canvas-extension-${name}-${SETTINGS_PAGE}"]`;
 const CUSTOMIZE_APPS_LINK = '[data-testid="sidebar-extensions-/apps"]';
@@ -2699,15 +2710,6 @@ function otherAppPages(name) {
     pages.set(path, [path, link.textContent.trim(), icon?.outerHTML ?? NAV_ICONS.apps]);
   }
   return [...pages.values()];
-}
-
-// Hide the settings page's sidebar link.
-function sidebarLinks(name) {
-  const css = `${appSidebarLink(name)} { display: none !important; }`;
-  return {
-    refresh: () => setStyle(SIDEBAR_STYLE_ID, css),
-    dispose: () => removeElement(SIDEBAR_STYLE_ID),
-  };
 }
 
 // Add the settings page under Apps in Customize's menu, in its desktop
@@ -2942,17 +2944,10 @@ function activate(host) {
   );
   const features = [
     watchCustomizeMenu(host),
-    sidebarLinks(host.extension.name),
+    // The settings page's sidebar link is hidden.
+    styleSwitch('sidebar', () => `${appSidebarLink(host.extension.name)} { display: none !important; }`),
     settingsView,
-    styleSwitch('wideChat', WIDE_CHAT_CSS),
-    styleSwitch('focusedNewChat', FOCUSED_NEW_CHAT_CSS),
-    styleSwitch('hideCommandSearch', HIDE_COMMAND_SEARCH_CSS),
-    styleSwitch('hideUpdateNotice', HIDE_UPDATE_NOTICE_CSS),
-    styleSwitch('mobileFixes', MOBILE_FIXES_CSS),
-    fontSize(),
-    styleSwitch('reduceMotion', REDUCE_MOTION_CSS),
-    styleSwitch('clearFocus', CLEAR_FOCUS_CSS),
-    styleSwitch('biggerTapTargets', BIGGER_TAP_TARGETS_CSS),
+    ...Object.entries(STYLE_SWITCHES).map(([key, css]) => styleSwitch(key, css)),
     watchResponsiveTables(),
     agentStatus,
     watchUnread(host, loadConversations, checks),

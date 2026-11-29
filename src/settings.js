@@ -169,6 +169,12 @@ const DEFAULT_SETTINGS = Object.fromEntries(
 
 export let settings = DEFAULT_SETTINGS;
 
+// What the chosen option of a switch with options stands for, e.g. the time
+// between checks.
+export const optionValue = (key) =>
+  SWITCHES.find((item) => item.key === key)
+    .options.find(([value]) => value === settings[key])?.[2];
+
 // Each switch's stored value, or its default where there's none, or it's
 // not one of its choices.
 export function loadSettings() {

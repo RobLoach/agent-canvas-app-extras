@@ -18,24 +18,8 @@ import { watchUnread } from './unread.js';
 import { watchCollapseActivity } from './collapse-activity.js';
 import { watchResponsiveTables } from './tables.js';
 import { installableApp } from './installable.js';
-import {
-  CLEAR_FOCUS_CSS,
-  FOCUSED_NEW_CHAT_CSS,
-  HIDE_COMMAND_SEARCH_CSS,
-  HIDE_UPDATE_NOTICE_CSS,
-  fontSize,
-  BIGGER_TAP_TARGETS_CSS,
-  MOBILE_FIXES_CSS,
-  REDUCE_MOTION_CSS,
-  styleSwitch,
-  WIDE_CHAT_CSS,
-} from './styles.js';
-import {
-  SETTINGS_PAGE,
-  settingsPage,
-  sidebarLinks,
-  watchCustomizeMenu,
-} from './pages.js';
+import { STYLE_SWITCHES, styleSwitch } from './styles.js';
+import { appSidebarLink, SETTINGS_PAGE, settingsPage, watchCustomizeMenu } from './pages.js';
 import { keyboardShortcuts } from './shortcuts.js';
 
 // The running copy's dispose, on the page's window. Canvas disposes an app
@@ -80,17 +64,10 @@ export function activate(host) {
   );
   const features = [
     watchCustomizeMenu(host),
-    sidebarLinks(host.extension.name),
+    // The settings page's sidebar link is hidden.
+    styleSwitch('sidebar', () => `${appSidebarLink(host.extension.name)} { display: none !important; }`),
     settingsView,
-    styleSwitch('wideChat', WIDE_CHAT_CSS),
-    styleSwitch('focusedNewChat', FOCUSED_NEW_CHAT_CSS),
-    styleSwitch('hideCommandSearch', HIDE_COMMAND_SEARCH_CSS),
-    styleSwitch('hideUpdateNotice', HIDE_UPDATE_NOTICE_CSS),
-    styleSwitch('mobileFixes', MOBILE_FIXES_CSS),
-    fontSize(),
-    styleSwitch('reduceMotion', REDUCE_MOTION_CSS),
-    styleSwitch('clearFocus', CLEAR_FOCUS_CSS),
-    styleSwitch('biggerTapTargets', BIGGER_TAP_TARGETS_CSS),
+    ...Object.entries(STYLE_SWITCHES).map(([key, css]) => styleSwitch(key, css)),
     watchResponsiveTables(),
     agentStatus,
     watchUnread(host, loadConversations, checks),
