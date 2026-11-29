@@ -15,6 +15,8 @@ import { canvasBase } from './canvas.js';
 import { STORAGE_KEY } from './storage.js';
 import { settings, SWITCH_GROUPS, SWITCHES } from './settings.js';
 import { showShortcuts } from './shortcuts.js';
+import { testNotification } from './notifications.js';
+import { playChime } from './audio.js';
 
 // Class strings mirror Canvas's ToggleSwitchVisual (src/ui/toggle-switch.tsx)
 // so the switch picks up the same compiled Tailwind styles. The checkbox it
@@ -112,6 +114,12 @@ function buildSwitch(item, onChange) {
   });
   return block;
 }
+
+// Buttons to try a switch's feature, shown under it while it's on.
+const TRY_IT = {
+  notifications: ['extras-test-notification', 'Send a test notification', testNotification],
+  notificationSounds: ['extras-play-chime', 'Play chime', playChime],
+};
 
 // Whether a setting that checks the Agent Server for changes is on: those
 // following conversation statuses, and unread markers.
@@ -240,6 +248,7 @@ export function settingsPage(host, onChange) {
   let list = null;
   let showShortcutsButton = null;
   let checkIntervalChoice = null;
+  let tryItButtons = [];
   // The settings before Reset, until you undo it or change one.
   let beforeReset = null;
   const change = (next) => {
@@ -261,12 +270,25 @@ export function settingsPage(host, onChange) {
       'underline xl:col-span-2',
     );
     showShortcutsButton.hidden = !settings.keyboardShortcuts;
+    tryItButtons = [];
     const groups = SWITCH_GROUPS.map((group) =>
       pageSection(
         group,
         ...SWITCHES.filter((item) => item.group === group).map((item) => {
           const block = (item.options ? buildChoice : buildSwitch)(item, change);
           if (item.key === 'checkInterval') checkIntervalChoice = block;
+          if (TRY_IT[item.key]) {
+            const [testid, text, action] = TRY_IT[item.key];
+            // A test notification may have asked for permission, which the
+            // switch then follows.
+            const button = textButton(testid, text, async () => {
+              await action();
+              if (item.key === 'notifications') render();
+            });
+            button.hidden = !settings[item.key];
+            block.lastElementChild.append(button);
+            tryItButtons.push([item.key, button]);
+          }
           return block;
         }),
         ...(group === 'Chat' ? [showShortcutsButton] : []),
@@ -339,10 +361,12 @@ export function settingsPage(host, onChange) {
 
   return {
     mount,
-    // Show keyboard shortcuts only shows while they're on, and Check for
-    // changes every while a setting that checks is.
+    // Show keyboard shortcuts and the buttons to try a feature only show
+    // while theirs is on, and Check for changes every while a setting that
+    // checks is.
     refresh() {
       if (showShortcutsButton) showShortcutsButton.hidden = !settings.keyboardShortcuts;
+      for (const [key, button] of tryItButtons) button.hidden = !settings[key];
       if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
     },
     onStorage(key) {

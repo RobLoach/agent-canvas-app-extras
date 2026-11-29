@@ -392,3 +392,49 @@ test('offers how often to check for changes, every 10 seconds by default', async
   );
   assert.equal(select.closest('section').querySelector('h3').textContent, 'Notifications');
 });
+
+test('shows Send a test notification and Play chime only while their switch is on', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL });
+  await openSettings(page);
+  const button = (id) => page.document.querySelector(`[data-testid="extras-${id}"]`);
+
+  for (const [key, id] of [['notifications', 'test-notification'], ['notificationSounds', 'play-chime']]) {
+    assert.equal(button(id).hidden, true, id);
+    switchFor(page, key).click();
+    await flush();
+    assert.equal(button(id).hidden, false, id);
+    assert.ok(button(id).closest('.pl-12').contains(page.document.getElementById(`extras-${key}-hint`)), id);
+  }
+});
+
+test('sends a test notification even while you are watching', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
+  await openSettings(page);
+  const button = () => page.document.querySelector('[data-testid="extras-test-notification"]');
+  button().focus();
+
+  button().click();
+  await flush();
+  assert.deepEqual(page.notifications.map((notification) => notification.title), ['Extras']);
+  assert.equal(page.document.activeElement, button());
+});
+
+test('asks for permission before a test notification, and shows when blocked', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
+  page.permission = 'default';
+  page.permissionAnswer = 'denied';
+  await openSettings(page);
+
+  page.document.querySelector('[data-testid="extras-test-notification"]').click();
+  await flush();
+  assert.equal(page.notifications.length, 0);
+  assert.match(hintFor(page, 'notifications'), /blocked/);
+});
+
+test('plays the chime from Play chime', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
+  await openSettings(page);
+
+  page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  assert.deepEqual(page.tones, [880, 660]);
+});

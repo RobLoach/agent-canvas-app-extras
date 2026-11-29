@@ -65,3 +65,13 @@ export async function notify(host, { id, title, status, icon, isOpen, isDisposed
     notification.close();
   };
 }
+
+// The settings page's Send a test notification, shown even while you're
+// watching. Without permission, it asks, as turning the switch on does.
+export async function testNotification() {
+  if (notificationProblem() && (await requestNotificationPermission())) return;
+  new Notification('Extras', {
+    body: 'This is what a notification looks like.',
+    tag: 'openhands-extras-test',
+  });
+}
