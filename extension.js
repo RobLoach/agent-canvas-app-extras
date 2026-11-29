@@ -432,8 +432,8 @@ const SWITCHES = [
   {
     key: 'swipeSidebar',
     group: 'Sidebar',
-    label: 'Swipe sidebar',
-    description: 'Swipe right from the left edge or the chat to open the sidebar, and back to close it.',
+    label: 'Swipe sidebar and panel',
+    description: 'Swipe the sidebar and side panel open and closed.',
   },
   {
     key: 'tabStatus',
@@ -2904,13 +2904,21 @@ function settingsPage(host, onChange) {
   };
 }
 
-// Swipe sidebar: a one-finger swipe opens and closes Canvas's sidebar, by
-// pressing its own buttons. On phones, a swipe right from the screen's left
-// edge, or anywhere on a conversation's chat, opens its drawer and a swipe
-// left closes it. On wider touch screens, a swipe right from there or the
-// collapsed rail expands the sidebar, and a swipe left on it collapses it.
-// The chat leaves out the message box, and the side panel, whose editor and
-// terminal scroll sideways their own way.
+// Swipe sidebar: a one-finger swipe opens and closes Canvas's sidebar, and a
+// conversation's side panel, by pressing Canvas's own buttons.
+//
+// On phones, a swipe right from the screen's left edge, or anywhere on a
+// conversation's chat or the New chat page, opens the sidebar's drawer, and a
+// swipe left closes it. On wider touch screens, a swipe right from there or
+// the collapsed rail expands the sidebar, and a swipe left on it collapses it.
+//
+// A swipe left on the chat opens the side panel: beside the chat, where a
+// swipe right on the chat hides it again before expanding the sidebar, or on
+// screens up to 1024px wide, as a page, where a swipe right from the edge or
+// its top bar goes back.
+//
+// The chat and the New chat page leave out the message box, and the panel,
+// whose editor and terminal scroll sideways their own way.
 
 
 const MOBILE_MENU_TOGGLE = '[data-testid="sidebar-mobile-menu-toggle"]';
@@ -2918,6 +2926,10 @@ const MOBILE_DRAWER_OPEN = `${MOBILE_DRAWER}[aria-hidden="false"]`;
 const MOBILE_DRAWER_CLOSE = '[data-testid="sidebar-mobile-drawer-close"]';
 const SIDEBAR_RAIL = 'aside[data-collapsed]';
 const COLLAPSE_TOGGLE = '[data-testid="sidebar-collapse-toggle"]';
+const NEW_CHAT = '[data-testid="home-screen"]';
+const PANEL_TOGGLE = '[data-testid="right-panel-toggle"]';
+const PANEL_PAGE_TOP = '[data-testid="conversation-mobile-panel-top"]';
+const PANEL_PAGE_BACK = '[data-testid="conversation-mobile-panel-back"]';
 
 // How far from the left edge a swipe that opens the sidebar starts, how far
 // it goes, and how long it takes at most, so a slow drag, e.g. selecting
@@ -2952,18 +2964,48 @@ function scrollsAcross(target, right) {
   return false;
 }
 
-const opensFrom = (start) => start.x <= EDGE_PX || !!start.target.closest?.(CHAT);
+const onChat = (start) => !!start.target.closest?.(CHAT);
+const fromEdge = (start) => start.x <= EDGE_PX;
+// Where a swipe right opens the sidebar: the edge, the chat, or the New chat
+// page, but its message box.
+const opensSidebar = (start) =>
+  fromEdge(start) ||
+  onChat(start) ||
+  (!!start.target.closest?.(NEW_CHAT) && !start.target.closest(COMPOSER));
 
-function buttonFor(start, opening) {
+// The side panel: beside the chat, where its toggle is pressed while it
+// shows, or below 1024px, a page of its own, with a Back button.
+function panelButtonFor(start, right) {
+  const back = document.querySelector(PANEL_PAGE_BACK);
+  if (back) return right && (fromEdge(start) || start.target.closest?.(PANEL_PAGE_TOP)) ? back : null;
+  const panel = document.querySelector(PANEL_TOGGLE);
+  const shown = panel?.getAttribute('aria-pressed') === 'true';
+  return onChat(start) && right === shown ? panel : null;
+}
+
+// A drawer that's mounted but not yet open may be opening: newer Canvases
+// open it themselves on a swipe right from the chat, and pressing its toggle
+// then would close it again.
+function sidebarButtonFor(start, right) {
   if (wide()) {
     const rail = document.querySelector(SIDEBAR_RAIL);
     const collapsed = rail?.dataset.collapsed === 'true';
-    const onRail = rail?.contains(start.target) || (opening && opensFrom(start));
-    return opening === collapsed && onRail ? rail.querySelector(COLLAPSE_TOGGLE) : null;
+    const onRail = !!rail?.contains(start.target);
+    const from = right ? collapsed && (onRail || opensSidebar(start)) : !collapsed && onRail;
+    return from ? rail.querySelector(COLLAPSE_TOGGLE) : null;
   }
-  const open = document.querySelector(MOBILE_DRAWER_OPEN);
-  if (!opening) return open?.querySelector(MOBILE_DRAWER_CLOSE) ?? null;
-  return open || !opensFrom(start) ? null : document.querySelector(MOBILE_MENU_TOGGLE);
+  const drawer = document.querySelector(MOBILE_DRAWER);
+  if (drawer) {
+    return !right && drawer.matches(MOBILE_DRAWER_OPEN) ? drawer.querySelector(MOBILE_DRAWER_CLOSE) : null;
+  }
+  return right && opensSidebar(start) ? document.querySelector(MOBILE_MENU_TOGGLE) : null;
+}
+
+// The drawer, while it's there, takes every swipe; otherwise the panel goes
+// first, so a swipe right on the chat hides it before expanding the sidebar.
+function buttonFor(start, right) {
+  if (!wide() && document.querySelector(MOBILE_DRAWER)) return sidebarButtonFor(start, right);
+  return panelButtonFor(start, right) ?? sidebarButtonFor(start, right);
 }
 
 function swipeSidebar() {

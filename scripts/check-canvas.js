@@ -33,7 +33,16 @@ import {
   UPDATE_NOTICE,
   WIDE_CHAT,
 } from '../src/styles.js';
-import { COLLAPSE_TOGGLE, MOBILE_DRAWER_CLOSE, MOBILE_MENU_TOGGLE, SIDEBAR_RAIL } from '../src/swipe.js';
+import {
+  COLLAPSE_TOGGLE,
+  MOBILE_DRAWER_CLOSE,
+  MOBILE_MENU_TOGGLE,
+  NEW_CHAT,
+  PANEL_PAGE_BACK,
+  PANEL_PAGE_TOP,
+  PANEL_TOGGLE,
+  SIDEBAR_RAIL,
+} from '../src/swipe.js';
 
 const { name: APP_NAME } = JSON.parse(
   readFileSync(new URL('../canvas-extension.json', import.meta.url), 'utf8'),
@@ -74,6 +83,10 @@ const SELECTORS = [
   { name: 'Mobile menu button', selector: MOBILE_MENU_TOGGLE, pages: SIDEBAR, always: false },
   { name: 'Sidebar rail', selector: SIDEBAR_RAIL, pages: SIDEBAR, always: true },
   { name: 'Sidebar collapse toggle', selector: COLLAPSE_TOGGLE, pages: SIDEBAR, always: true },
+  { name: 'New chat page', selector: NEW_CHAT, pages: ['home'], always: true },
+  { name: 'Side panel toggle', selector: PANEL_TOGGLE, pages: ['conversation'], always: true },
+  { name: 'Side panel page top bar', selector: PANEL_PAGE_TOP, pages: ['conversation'], always: false },
+  { name: 'Side panel page Back button', selector: PANEL_PAGE_BACK, pages: ['conversation'], always: false },
   { name: 'Customize Apps link', selector: CUSTOMIZE_APPS_LINK, pages: ['apps'], always: true },
 ];
 

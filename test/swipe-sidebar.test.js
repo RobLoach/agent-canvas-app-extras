@@ -213,3 +213,105 @@ test('stops listening once disposed', async (t) => {
 
   assert.equal(counts.menu, 0);
 });
+
+// A conversation's chat, its side panel's toggle, as Canvas shows it beside
+// the chat on wide screens, and the panel's page on phones.
+const CHAT = '<div data-testid="chat-scroll-container"><p id="message"></p></div>';
+const panelToggle = (shown) =>
+  `<button id="panel" data-testid="right-panel-toggle" aria-pressed="${shown}"></button>`;
+const PANEL_PAGE = `
+  <div data-testid="conversation-mobile-panel-top">
+    <button id="back" data-testid="conversation-mobile-panel-back"></button>
+    <div id="tabs"></div>
+  </div>
+  <div id="editor"></div>`;
+const byId = (page, id) => page.document.getElementById(id);
+
+test('on phones, a swipe left on the chat opens the side panel', async (t) => {
+  const { page } = await start(t, { body: MENU + CHAT + panelToggle(false), settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 300, to: 100, target: byId(page, 'message') });
+  assert.equal(counts.panel, 1);
+  // Not from outside the chat.
+  await swipe(page, { from: 300, to: 100 });
+  assert.equal(counts.panel, 1);
+
+  // With the drawer open, it closes the drawer instead.
+  page.document.body.insertAdjacentHTML('beforeend', DRAWER);
+  const drawer = clicks(page);
+  await swipe(page, { from: 300, to: 100, target: byId(page, 'message') });
+  assert.deepEqual([drawer.close, drawer.panel], [1, 0]);
+});
+
+test("on phones, a swipe right from the edge or the panel page's top bar goes back", async (t) => {
+  const { page } = await start(t, { body: PANEL_PAGE, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 5, to: 200, target: byId(page, 'editor') });
+  await swipe(page, { from: 100, to: 300, target: byId(page, 'tabs') });
+  assert.equal(counts.back, 2);
+  // Not from the panel's content, which scrolls its own way, or leftwards.
+  await swipe(page, { from: 100, to: 300, target: byId(page, 'editor') });
+  await swipe(page, { from: 300, to: 100, target: byId(page, 'tabs') });
+  assert.equal(counts.back, 2);
+});
+
+test('on wide screens, a swipe left on the chat shows the side panel, and one right hides it', async (t) => {
+  const { page } = await start(t, { body: rail(true) + CHAT + panelToggle(false), settings: ON });
+  screen(page, true);
+  const counts = clicks(page);
+  const message = byId(page, 'message');
+  await swipe(page, { from: 600, to: 400, target: message });
+  assert.equal(counts.panel, 1);
+  // Shown, a swipe left does nothing more, and one right hides it before
+  // expanding the sidebar.
+  byId(page, 'panel').setAttribute('aria-pressed', 'true');
+  await swipe(page, { from: 600, to: 400, target: message });
+  await swipe(page, { from: 400, to: 600, target: message });
+  assert.deepEqual([counts.panel, counts.collapse], [2, 0]);
+  byId(page, 'panel').setAttribute('aria-pressed', 'false');
+  await swipe(page, { from: 400, to: 600, target: message });
+  assert.deepEqual([counts.panel, counts.collapse], [2, 1]);
+});
+
+test('leaves the drawer to Canvas when it opens it on its own swipe', async (t) => {
+  const { page } = await start(t, { body: MENU + CHAT, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  const message = byId(page, 'message');
+  touch(page, 'touchstart', 100, 300, message);
+  await page.wait(100);
+  // Canvas mounts the drawer as the finger moves, showing it a frame later.
+  page.document.body.insertAdjacentHTML('beforeend', DRAWER.replace('"false"', '"true"'));
+  touch(page, 'touchend', 300, 300, message);
+
+  assert.equal(counts.menu, 0);
+});
+
+test('on tablets, where the panel is a page beside the rail, a swipe right goes back', async (t) => {
+  const { page } = await start(t, { body: rail(true) + PANEL_PAGE, settings: ON });
+  screen(page, true);
+  const counts = clicks(page);
+  await swipe(page, { from: 5, to: 200, target: byId(page, 'editor') });
+
+  assert.deepEqual([counts.back, counts.collapse], [1, 0]);
+});
+
+test('a swipe right on the New chat page opens the sidebar, but not on its message box', async (t) => {
+  const NEW_CHAT = `<div data-testid="home-screen"><h1 id="heading"></h1>
+    <div data-testid="chat-input"><textarea id="field"></textarea></div></div>`;
+  const { page } = await start(t, { body: MENU + NEW_CHAT, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 150, to: 300, target: byId(page, 'heading') });
+  await swipe(page, { from: 150, to: 300, target: byId(page, 'field') });
+  assert.equal(counts.menu, 1);
+
+  // On wide screens, it expands the collapsed rail.
+  page.document.body.insertAdjacentHTML('afterbegin', rail(true));
+  screen(page, true);
+  const wide = clicks(page);
+  await swipe(page, { from: 400, to: 600, target: byId(page, 'heading') });
+  assert.equal(wide.collapse, 1);
+});
