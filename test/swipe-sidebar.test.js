@@ -72,6 +72,18 @@ test("on phones, a swipe from the left edge opens the drawer, and one back close
   assert.equal(drawer.menu, 0);
 });
 
+test('closes the drawer as a modal dialog, as newer Canvases render it', async (t) => {
+  const { page } = await start(t, {
+    body: MENU + DRAWER.replace('aria-hidden="false"', 'role="dialog" aria-modal="true" aria-hidden="false"'),
+    settings: ON,
+  });
+  screen(page, false);
+  const counts = clicks(page);
+  await swipe(page, { from: 250, to: 50, target: page.document.getElementById('drawer') });
+
+  assert.equal(counts.close, 1);
+});
+
 test('on phones, only a quick sideways swipe from the edge opens the drawer', async (t) => {
   const { page } = await start(t, { body: MENU, settings: ON });
   screen(page, false);

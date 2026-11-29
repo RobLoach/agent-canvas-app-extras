@@ -6,6 +6,7 @@
 
 import { CANVAS_DIALOG } from './shortcuts.js';
 import { settings } from './settings.js';
+import { MOBILE_DRAWER } from './styles.js';
 
 export const MOBILE_MENU_TOGGLE = '[data-testid="sidebar-mobile-menu-toggle"]';
 export const MOBILE_DRAWER_OPEN = '[data-testid="sidebar-mobile-drawer"][aria-hidden="false"]';
@@ -23,6 +24,11 @@ const MAX_MS = 800;
 // Canvas's md breakpoint, where its rail replaces the drawer, in the
 // browser's own rem, as media queries are.
 const wide = () => !!window.matchMedia?.('(min-width: 48rem)').matches;
+
+// A dialog other than the drawer, which newer Canvases make a modal dialog
+// while it's open.
+const dialogOpen = () =>
+  [...document.querySelectorAll(CANVAS_DIALOG)].some((dialog) => !dialog.matches(MOBILE_DRAWER));
 
 function buttonFor(start, opening) {
   if (wide()) {
@@ -53,7 +59,7 @@ export function swipeSidebar() {
     const dx = touch.clientX - from.x;
     const dy = touch.clientY - from.y;
     if (Math.abs(dx) < MIN_PX || Math.abs(dy) * 2 > Math.abs(dx)) return;
-    if (document.querySelector(CANVAS_DIALOG)) return;
+    if (dialogOpen()) return;
     buttonFor(from, dx > 0)?.click();
   };
   const onCancel = () => (start = null);

@@ -2882,6 +2882,11 @@ const MAX_MS = 800;
 // browser's own rem, as media queries are.
 const wide = () => !!window.matchMedia?.('(min-width: 48rem)').matches;
 
+// A dialog other than the drawer, which newer Canvases make a modal dialog
+// while it's open.
+const dialogOpen = () =>
+  [...document.querySelectorAll(CANVAS_DIALOG)].some((dialog) => !dialog.matches(MOBILE_DRAWER));
+
 function buttonFor(start, opening) {
   if (wide()) {
     const rail = document.querySelector(SIDEBAR_RAIL);
@@ -2911,7 +2916,7 @@ function swipeSidebar() {
     const dx = touch.clientX - from.x;
     const dy = touch.clientY - from.y;
     if (Math.abs(dx) < MIN_PX || Math.abs(dy) * 2 > Math.abs(dx)) return;
-    if (document.querySelector(CANVAS_DIALOG)) return;
+    if (dialogOpen()) return;
     buttonFor(from, dx > 0)?.click();
   };
   const onCancel = () => (start = null);
