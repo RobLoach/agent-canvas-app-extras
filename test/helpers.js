@@ -219,8 +219,11 @@ export function fakeHost({
           const status = url.searchParams.get('status');
           return Object.values(host.statuses).filter((s) => s === status).length;
         }
-        // GET /api/conversations?ids=…, as the Agent Server's batch endpoint.
-        return url.searchParams.getAll('ids').map((id) => ({
+        // GET /api/conversations?ids=…, as the Agent Server's batch endpoint,
+        // which takes at most 99 ids.
+        const ids = url.searchParams.getAll('ids');
+        if (ids.length > 99) throw Object.assign(new Error('Unprocessable'), { status: 422 });
+        return ids.map((id) => ({
           execution_status: host.statuses[id] ?? 'idle',
           title: host.titles[id] ?? null,
           updated_at: host.updated[id] ?? null,

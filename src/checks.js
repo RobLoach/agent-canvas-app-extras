@@ -12,30 +12,41 @@ const CHECK_INTERVALS = SWITCHES.find(({ key }) => key === 'checkInterval').opti
 export const checkMs = () =>
   CHECK_INTERVALS.find(([value]) => value === settings.checkInterval)?.[2] ?? 10000;
 
+// The most ids the Agent Server takes in one request.
+const MAX_IDS = 99;
+
 // Conversations from the Agent Server, by id, with every load asked for at
 // the same moment, e.g. by the agent status and unread markers on the same
-// page change, sharing one request. Missing conversations are null.
+// page change, sharing one request per MAX_IDS of them. A failed request
+// fails only the loads that need its ids. Missing conversations are null.
 export function conversationLoader(host) {
   let batch = null;
   return function load(ids) {
     if (!batch) {
       const next = { keys: new Set() };
-      next.result = Promise.resolve().then(async () => {
+      next.result = Promise.resolve().then(() => {
         batch = null;
         const keys = [...next.keys];
-        const query = keys.map((key) => `ids=${key}`).join('&');
-        const infos = await host.agentServer.request({
-          path: `/api/conversations?${query}`,
-        });
-        // Anything but a list would read as every run gone.
-        if (!Array.isArray(infos)) throw new Error('Unexpected conversations');
-        return new Map(keys.map((key, index) => [key, infos[index] ?? null]));
+        const byKey = new Map();
+        for (let start = 0; start < keys.length; start += MAX_IDS) {
+          const chunk = keys.slice(start, start + MAX_IDS);
+          const query = chunk.map((key) => `ids=${key}`).join('&');
+          const infos = host.agentServer
+            .request({ path: `/api/conversations?${query}` })
+            .then((infos) => {
+              // Anything but a list would read as every run gone.
+              if (!Array.isArray(infos)) throw new Error('Unexpected conversations');
+              return infos;
+            });
+          chunk.forEach((key, index) => byKey.set(key, infos.then((infos) => infos[index] ?? null)));
+        }
+        return byKey;
       });
       batch = next;
     }
     const { keys, result } = batch;
     for (const id of ids) keys.add(conversationKey(id));
-    return result.then((byKey) => ids.map((id) => byKey.get(conversationKey(id))));
+    return result.then((byKey) => Promise.all(ids.map((id) => byKey.get(conversationKey(id)))));
   };
 }
 

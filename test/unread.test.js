@@ -217,3 +217,25 @@ test('asks about them all again after a full check fails', async (t) => {
 
   assert.deepEqual(host.requests.slice(requests), [`/api/conversations?ids=${A}&ids=${B}`]);
 });
+
+test('splits a long sidebar into requests of at most 99 ids', async (t) => {
+  const ids = Array.from({ length: 119 }, (_, index) => index.toString(16).padStart(32, 'c'));
+  const cards = ids.map((id, index) => card(id, `Chat ${index}`)).join('');
+  const { page, host } = await open(t, {
+    path: `/conversations/${dashed(A)}`,
+    head: '<title>My chat</title>',
+    body: `<div data-testid="conversation-panel">${cards}${card(A, 'Alpha')}</div>`,
+    settings: { unreadMarkers: true, tabStatus: true },
+    statuses: { [A]: 'running' },
+    updated: Object.fromEntries([...ids, A].map((id) => [id, EARLIER])),
+  });
+  const loads = () => host.requests.filter((path) => path.startsWith('/api/conversations?'));
+  assert.equal(page.document.title, '⏳ My chat');
+
+  host.updated[ids.at(-1)] = LATER;
+  await page.wait(60_000);
+  assert.deepEqual(unread(page), ['Chat 118']);
+  const sizes = loads().map((path) => new URL(path, 'https://agent.test').searchParams.getAll('ids').length);
+  assert.ok(sizes.every((size) => size <= 99), `request sizes ${sizes}`);
+  assert.ok(sizes.includes(99), 'fills each request');
+});
