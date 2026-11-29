@@ -4,6 +4,8 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 
 ## Features
 
+Every feature starts off, with **Check for changes every** at 10 seconds and **Font size** at Default. The settings page lists them under a heading for each group, laid out as Canvas's own settings pages are. A setting that does nothing without another is hidden until you turn that one on, and **Reset settings** offers to **Undo**.
+
 ### Chat
 
 | Name | What it does |
@@ -12,7 +14,24 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 | **Focused new chat** | Hides the new chat page's "What do you want to work on?" heading and tagline. |
 | **Collapse agent activity** | Folds "Running" and "Reading" chat entries into expandable "Thinking" entries. |
 | **Responsive tables** | Wraps a table's cells when it's too wide for the chat, and stacks its rows if that's not enough. |
-| **Keyboard shortcuts** | <kbd>?</kbd> lists them, <kbd>/</kbd> focuses the message box, <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> open the previous or next conversation and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> the next one waiting for your confirmation, found by one search of the Agent Server, or unread, and <kbd>Alt</kbd>+<kbd>Delete</kbd> deletes the open conversation once you confirm, all even from the message box, and <kbd>Alt</kbd>+<kbd>N</kbd> starts a new chat. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest. |
+| **Keyboard shortcuts** | Get around with the keyboard. Press <kbd>?</kbd> to see the keys. |
+
+#### Keyboard shortcuts
+
+| Keys | What it does |
+| :-- | :-- |
+| <kbd>?</kbd> | Shows the shortcuts. <kbd>Esc</kbd> closes them. |
+| <kbd>/</kbd> | Focuses the message box. |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> | Opens the previous conversation in the sidebar. |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> | Opens the next conversation in the sidebar. |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Opens the next conversation waiting for your confirmation, or else the next unread one. |
+| <kbd>Alt</kbd>+<kbd>N</kbd> | Starts a new chat. |
+| <kbd>Alt</kbd>+<kbd>Delete</kbd> | Deletes the open conversation, once you confirm. On a Mac, <kbd>⌥</kbd>+<kbd>⌫</kbd> works too, outside the message box. |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> | Opens Canvas's command menu, e.g. to toggle the sidebar. |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> | Approves the agent's pending action, in Canvas. |
+| <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | Rejects the agent's pending action, in Canvas. |
+
+On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> and <kbd>Alt</kbd>+<kbd>Delete</kbd> work from the message box too. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest.
 
 ### Sidebar
 
@@ -50,7 +69,7 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 
 ## Install
 
-Extras is checked against OpenHands 1.40. It needs a local Agent Server, as Canvas doesn't offer apps on OpenHands Cloud backends.
+Extras is checked against Agent Canvas with OpenHands Agent Server 1.59. It needs a local Agent Server, as Canvas doesn't offer apps on OpenHands Cloud backends.
 
 1. Visit **Customize > Apps** (`/apps`)
 2. Click **Add app** at the top right
@@ -58,10 +77,10 @@ Extras is checked against OpenHands 1.40. It needs a local Agent Server, as Canv
    ```
    github:RobLoach/openhands-app-extras
    ```
-   The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.18.0` to pin that version.
+   The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.19.0` to pin that version.
 4. Click **Install**
 5. **Enable** the Extras app
-6. Open **Customize > Extras**, under Apps, and turn on the features you want, or click **Reset settings** to put them all back
+6. Open **Customize > Extras**, under Apps, and turn on the features you want
 
 ## Development
 
@@ -71,7 +90,7 @@ Feel free to propose more features in the issue queue.
 - The settings page is an app page, which Canvas serves at `/extensions/openhands-app-extras/settings`, as it has no way for an app to add a page under Customize. The app adds the settings page to Customize's menu itself, and hides its own sidebar link.
 - Canvas has no app API for settings, tab titles or page styles yet. The app works with Canvas's markup directly (its app card, chat, sidebar and title), so an OpenHands update that changes it can break a feature.
 - Settings, runs that ended while you were away, what you've read and the conversation you're looking at are kept in the browser's `localStorage`, under `openhands-extras:settings`, `:unseen`, `:read` and `:viewing`, so they're per browser rather than per backend.
-- While a feature that needs conversation statuses is on, the app asks the Agent Server for them, and for unread markers, in one request when the chat changes, at most once per **Check for changes every**, and that often while a run is going or for the counts and unread markers. Unread markers asks about every conversation in the sidebar at most once a minute, as the Agent Server sends each one's whole history of costs, and in between only about new ones. Nothing is requested while those features are off, and unread markers rest while the tab is hidden.
+- Only while a feature that needs it is on (**Collapse agent activity**, **Tab status**, **Desktop notifications**, **Notification sounds** or **Unread markers**), the app asks the Agent Server about conversations. That's at most once per **Check for changes every**, in one request shared by all of them, and that often while a run is going, or while **Tab status** or **Unread markers** is on. **Tab status** also asks for the count of conversations that need you, at most that often. Unread markers check every sidebar conversation at most once a minute, as the Agent Server sends each one's whole history of costs, and in between only new ones and the open one. They stop while the tab is hidden. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> makes one search of the Agent Server each time you press it.
 
 ### Tests
 
