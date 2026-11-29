@@ -109,6 +109,30 @@ test('a quick flick counts, though shorter', async (t) => {
   assert.equal(counts.menu, 1);
 });
 
+test('leaves a swipe to a table or code block that can scroll that way', async (t) => {
+  const { page } = await start(t, {
+    body: `${MENU}<div id="wide" style="overflow-x: auto"><div id="cell"></div></div>`,
+    settings: ON,
+  });
+  screen(page, false);
+  const counts = clicks(page);
+  const wide = page.document.getElementById('wide');
+  const cell = page.document.getElementById('cell');
+  // 100px wider than it shows, scrolled 50px in.
+  Object.defineProperties(wide, {
+    scrollWidth: { value: 400 },
+    clientWidth: { value: 300 },
+    scrollLeft: { value: 50, writable: true },
+  });
+  await swipe(page, { from: 5, to: 200, target: cell });
+  assert.equal(counts.menu, 0);
+
+  // Once it's back at its start, a swipe right opens the drawer.
+  wide.scrollLeft = 0;
+  await swipe(page, { from: 5, to: 200, target: cell });
+  assert.equal(counts.menu, 1);
+});
+
 test('a second finger or an open dialog stops a swipe', async (t) => {
   const { page } = await start(t, { body: MENU, settings: ON });
   screen(page, false);
@@ -142,7 +166,11 @@ test('on wide screens, a swipe left on the sidebar collapses it', async (t) => {
   screen(page, true);
   const counts = clicks(page);
   await swipe(page, { from: 600, to: 300 });
-  await swipe(page, { from: 250, to: 50, target: page.document.getElementById('rail-body') });
+  // Past a title cut off with an ellipsis, which is wider than it shows.
+  const title = page.document.getElementById('rail-body');
+  Object.defineProperties(title, { scrollWidth: { value: 400 }, clientWidth: { value: 200 } });
+  title.style.overflow = 'hidden';
+  await swipe(page, { from: 250, to: 50, target: title });
 
   assert.equal(counts.collapse, 1);
 });

@@ -9,7 +9,7 @@ import { settings } from './settings.js';
 import { MOBILE_DRAWER } from './styles.js';
 
 export const MOBILE_MENU_TOGGLE = '[data-testid="sidebar-mobile-menu-toggle"]';
-export const MOBILE_DRAWER_OPEN = '[data-testid="sidebar-mobile-drawer"][aria-hidden="false"]';
+export const MOBILE_DRAWER_OPEN = `${MOBILE_DRAWER}[aria-hidden="false"]`;
 export const MOBILE_DRAWER_CLOSE = '[data-testid="sidebar-mobile-drawer-close"]';
 export const SIDEBAR_RAIL = 'aside[data-collapsed]';
 export const COLLAPSE_TOGGLE = '[data-testid="sidebar-collapse-toggle"]';
@@ -33,6 +33,20 @@ const wide = () => !!window.matchMedia?.('(min-width: 48rem)').matches;
 const dialogOpen = () =>
   [...document.querySelectorAll(CANVAS_DIALOG)].some((dialog) => !dialog.matches(MOBILE_DRAWER));
 
+// Whether something under a touch could scroll sideways as a swipe right, or
+// left, would scroll it, e.g. a wide table or code block, which keeps the
+// swipe, as it starts: by the end, the browser may have scrolled it already.
+function scrollsAcross(target, right) {
+  for (let element = target; element?.nodeType === Node.ELEMENT_NODE; element = element.parentElement) {
+    const room = right
+      ? element.scrollLeft
+      : element.scrollWidth - element.clientWidth - element.scrollLeft;
+    // Text cut off with an ellipsis is wider than its box too, but hidden.
+    if (room >= 1 && /auto|scroll/.test(window.getComputedStyle(element).overflowX)) return true;
+  }
+  return false;
+}
+
 function buttonFor(start, opening) {
   if (wide()) {
     const rail = document.querySelector(SIDEBAR_RAIL);
@@ -51,7 +65,13 @@ export function swipeSidebar() {
     const touch = event.touches[0];
     start =
       settings.swipeSidebar && event.touches.length === 1
-        ? { x: touch.clientX, y: touch.clientY, target: event.target, time: Date.now() }
+        ? {
+            x: touch.clientX,
+            y: touch.clientY,
+            target: event.target,
+            time: Date.now(),
+            scrolls: { right: scrollsAcross(event.target, true), left: scrollsAcross(event.target, false) },
+          }
         : null;
   };
   const onEnd = (event) => {
@@ -64,7 +84,7 @@ export function swipeSidebar() {
     const dy = touch.clientY - from.y;
     const across = Math.abs(dx);
     const far = across >= MIN_PX || (across >= FLICK_PX && across >= FLICK_SPEED * ms);
-    if (!far || Math.abs(dy) * 2 > across) return;
+    if (!far || Math.abs(dy) * 2 > across || from.scrolls[dx > 0 ? 'right' : 'left']) return;
     if (dialogOpen()) return;
     buttonFor(from, dx > 0)?.click();
   };
