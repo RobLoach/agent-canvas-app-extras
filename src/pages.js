@@ -276,7 +276,7 @@ export function settingsPage(host, onChange) {
     const own = el('div', 'flex min-w-0 flex-col gap-8');
     const header = pageHeader(
       'Extras',
-      'Agent status in your tab and app icon, notifications, unread markers, a quieter chat and more. Settings are kept in this browser.',
+      'Extra features for Canvas. Settings stay in this browser.',
     );
     // Customize's menu only shows on wide screens, as in Canvas.
     header.prepend(canvasLink(host, '/apps', 'lg:hidden text-sm text-link hover:underline', '← Customize'));

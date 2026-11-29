@@ -4,13 +4,13 @@ import { canvasLanguage, canvasTranslations } from './canvas.js';
 import { STATUS_BADGES } from './statuses.js';
 
 const PERMISSION_PROBLEMS = {
-  denied: 'Notifications are blocked for this site in your browser settings.',
+  denied: 'Notifications are blocked for this site in your browser.',
   default: "Your browser hasn't allowed notifications yet.",
 };
 
 export function notificationProblem() {
   if (!window.Notification || !window.isSecureContext) {
-    return 'Your browser only allows notifications over HTTPS or on localhost.';
+    return 'Your browser only allows notifications on secure sites.';
   }
   return PERMISSION_PROBLEMS[Notification.permission] ?? null;
 }

@@ -292,13 +292,13 @@ const NOTIFY_STATUSES = new Set(['waiting_for_confirmation', ...ENDED_STATUSES])
 
 
 const PERMISSION_PROBLEMS = {
-  denied: 'Notifications are blocked for this site in your browser settings.',
+  denied: 'Notifications are blocked for this site in your browser.',
   default: "Your browser hasn't allowed notifications yet.",
 };
 
 function notificationProblem() {
   if (!window.Notification || !window.isSecureContext) {
-    return 'Your browser only allows notifications over HTTPS or on localhost.';
+    return 'Your browser only allows notifications on secure sites.';
   }
   return PERMISSION_PROBLEMS[Notification.permission] ?? null;
 }
@@ -376,40 +376,40 @@ const SWITCHES = [
     key: 'focusedNewChat',
     group: 'Chat',
     label: 'Focused new chat',
-    description: 'Hide the new chat page\'s "What do you want to work on?" heading and tagline.',
+    description: 'Hide the heading and tagline on the new chat page.',
   },
   {
     key: 'collapseActivity',
     group: 'Chat',
     status: 'follow',
     label: 'Collapse agent activity',
-    description: 'Fold the agent\'s "Running" and "Reading" entries into an expandable "Thinking".',
+    description: 'Fold the agent\'s steps into a "Thinking" entry you can open.',
   },
   {
     key: 'responsiveTables',
     group: 'Chat',
     label: 'Responsive tables',
-    description: "Wrap a table's cells when it's too wide for the chat, or stack them under their headings if that's not enough.",
+    description: 'Fit wide tables to the chat.',
   },
   {
     key: 'keyboardShortcuts',
     group: 'Chat',
     label: 'Keyboard shortcuts',
-    description: 'Switch conversations and start chats from the keyboard. Press ? to list them.',
+    description: 'Get around with the keyboard (press ? to see the keys).',
   },
   {
     key: 'tabStatus',
     group: 'Notifications',
     status: 'count',
     label: 'Tab status',
-    description: "Show the agent's status in the tab, and what needs you on the app's icon.",
+    description: "Show the agent's status in the tab and on the app icon.",
   },
   {
     key: 'notifications',
     group: 'Notifications',
     status: 'follow',
     label: 'Desktop notifications',
-    description: "Notify you when the agent finishes or needs you while you're away.",
+    description: 'Notify you when the agent is done or needs you while away.',
     check: notificationProblem,
     enable: requestNotificationPermission,
   },
@@ -418,21 +418,20 @@ const SWITCHES = [
     group: 'Notifications',
     status: 'follow',
     label: 'Notification sounds',
-    description: "Chime when the agent needs your confirmation while you're away.",
+    description: "Play a sound when the agent needs your OK while you're away.",
     enable: unlockAudio,
   },
   {
     key: 'unreadMarkers',
     group: 'Notifications',
     label: 'Unread markers',
-    description: 'Mark the conversations in the sidebar that changed since you last opened them.',
+    description: 'Mark chats in the sidebar that changed since you last looked.',
   },
   {
     key: 'checkInterval',
     group: 'Notifications',
     label: 'Check for changes every',
-    description:
-      'How often to ask the Agent Server about runs and unread conversations, while a setting above needs it.',
+    description: 'How often to look for new activity.',
     // Choices as [value, label, the time between checks in ms].
     options: [
       ['5s', '5 seconds', 5000],
@@ -450,7 +449,7 @@ const SWITCHES = [
     key: 'fontSize',
     group: 'Accessibility',
     label: 'Font size',
-    description: "Make Canvas's text, and the space around it, smaller or larger.",
+    description: 'Make text and spacing smaller or larger.',
     // Choices as [value, label, the page's root font size].
     options: [
       ['smallest', 'Smallest', '75%'],
@@ -473,26 +472,26 @@ const SWITCHES = [
     key: 'clearFocus',
     group: 'Accessibility',
     label: 'Clear links and focus',
-    description: 'Underline every link, and ring what has keyboard focus.',
+    description: 'Underline links and outline what the keyboard is on.',
   },
   {
     key: 'biggerTapTargets',
     group: 'Accessibility',
     label: 'Bigger tap targets',
-    description: 'Make buttons and sidebar rows at least 44 pixels tall on touch screens.',
+    description: 'Make buttons and rows easier to tap on touch screens.',
   },
   {
     key: 'installableApp',
     group: 'Phone and app',
     label: 'Installable app',
-    description: "Let your browser install Canvas as an app, with shortcuts and a title bar in its colours.",
+    description: 'Let your browser install Canvas as an app.',
     check: installProblem,
   },
   {
     key: 'mobileFixes',
     group: 'Phone and app',
     label: 'Mobile fixes',
-    description: "Fit Canvas's sidebar, dialogs, buttons and message box to phones and tablets.",
+    description: 'Make Canvas work better on phones and tablets.',
   },
 ];
 const DEFAULT_SETTINGS = Object.fromEntries(
@@ -2544,7 +2543,7 @@ function settingsPage(host, onChange) {
     const own = el('div', 'flex min-w-0 flex-col gap-8');
     const header = pageHeader(
       'Extras',
-      'Agent status in your tab and app icon, notifications, unread markers, a quieter chat and more. Settings are kept in this browser.',
+      'Extra features for Canvas. Settings stay in this browser.',
     );
     // Customize's menu only shows on wide screens, as in Canvas.
     header.prepend(canvasLink(host, '/apps', 'lg:hidden text-sm text-link hover:underline', '← Customize'));
