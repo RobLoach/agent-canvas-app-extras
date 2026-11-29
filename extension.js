@@ -2191,6 +2191,9 @@ const BUTTON_CLASS = `h-9 min-h-9 inline-flex w-fit cursor-pointer items-center 
 const SECONDARY_CLASS = 'border border-border bg-base-secondary text-contrast hover:bg-surface-raised';
 const DANGER_CLASS = 'bg-feedback-error text-contrast-foreground hover:bg-feedback-error/90';
 
+// The keys that go to the other button.
+const MOVE_KEYS = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+
 function button(testid, text, look, onClick) {
   const element = el('button', `${BUTTON_CLASS} ${look}`, text);
   element.type = 'button';
@@ -2199,15 +2202,15 @@ function button(testid, text, look, onClick) {
   return element;
 }
 
-// Asks the question, with a button to confirm and one to cancel, which has
-// focus, as the safe answer. Cancelling is also Esc or a click outside it.
-// Without confirm, it only tells you something, with the one button.
-// Keys stay in the dialog while it's open, so Canvas's shortcuts don't run,
-// and Tab goes round its buttons. It calls onAnswer(true) or (false) once,
-// and goes; returns a close() that takes it away without an answer. Focus
-// goes back to where it was as it closes. There's one at a time. It's
-// aria-modal, so Extras' own shortcuts leave keys to it, as they do
-// Canvas's dialogs.
+// Asks the question, with a button to confirm, which has focus, and one to
+// cancel. Cancelling is also Esc or a click outside it. Without confirm, it
+// only tells you something, with the one button. Keys stay in the dialog
+// while it's open, so Canvas's shortcuts don't run; Tab and the arrow keys
+// go round its buttons, and Enter and Space press the one with focus, as
+// the browser does. It calls onAnswer(true) or (false) once, and goes;
+// returns a close() that takes it away without an answer. Focus goes back
+// to where it was as it closes. There's one at a time. It's aria-modal, so
+// Extras' own shortcuts leave keys to it, as they do Canvas's dialogs.
 function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   document.getElementById(DIALOG_ID)?.remove();
   const before = document.activeElement;
@@ -2263,7 +2266,7 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
     if (event.key === 'Escape') {
       event.preventDefault();
       answer(false);
-    } else if (event.key === 'Tab') {
+    } else if (MOVE_KEYS.includes(event.key)) {
       event.preventDefault();
       const next =
         confirmButton && document.activeElement === cancelButton ? confirmButton : cancelButton;
@@ -2272,7 +2275,7 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   }
   window.addEventListener('keydown', onKeyDown, true);
   document.body.append(root);
-  cancelButton.focus();
+  (confirmButton || cancelButton).focus();
   return close;
 }
 

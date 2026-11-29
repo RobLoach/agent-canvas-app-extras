@@ -92,7 +92,7 @@ test('Alt+N starts a new chat, on any keyboard layout', async (t) => {
   assert.deepEqual(host.navigations, ['/conversations']);
 });
 
-test('Alt+Delete asks in a dialog like Canvas\'s, with focus on No', async (t) => {
+test('Alt+Delete asks in a dialog like Canvas\'s, with focus on Yes', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${A}`,
     body: BODY,
@@ -110,7 +110,7 @@ test('Alt+Delete asks in a dialog like Canvas\'s, with focus on No', async (t) =
   assert.equal(yes(page).textContent, 'Yes');
   assert.equal(no(page).textContent, 'No');
   assert.match(yes(page).className, /bg-feedback-error/);
-  assert.equal(page.document.activeElement, no(page));
+  assert.equal(page.document.activeElement, yes(page));
   assert.deepEqual(host.requests, []);
 });
 
@@ -178,11 +178,37 @@ test("Extras' shortcuts don't run while the dialog is open", async (t) => {
   assert.deepEqual(host.navigations, []);
   assert.deepEqual(host.requests, []);
 
-  // Tab stays on its buttons.
-  press(page, 'Tab', {}, page.document.activeElement);
-  assert.equal(page.document.activeElement, yes(page));
-  press(page, 'Tab', {}, page.document.activeElement);
-  assert.equal(page.document.activeElement, no(page));
+  // Tab and the arrow keys stay on its buttons.
+  for (const [key, options] of [
+    ['Tab', {}],
+    ['Tab', { shiftKey: true }],
+    ['ArrowLeft', {}],
+    ['ArrowRight', {}],
+    ['ArrowUp', {}],
+    ['ArrowDown', {}],
+  ]) {
+    const other = page.document.activeElement === yes(page) ? no(page) : yes(page);
+    assert.ok(press(page, key, options, page.document.activeElement).defaultPrevented);
+    assert.equal(page.document.activeElement, other, key);
+  }
+});
+
+test('Alt+Delete deletes on Enter, as Yes has focus', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  noConfirm(page);
+  press(page, 'Delete', { altKey: true });
+  // The browser presses the focused button, as jsdom doesn't.
+  const enter = press(page, 'Enter', {}, page.document.activeElement);
+  assert.equal(enter.defaultPrevented, false);
+  page.document.activeElement.click();
+  await flush();
+
+  assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
+  assert.deepEqual(host.navigations, ['/conversations']);
 });
 
 test('the dialog goes when Keyboard shortcuts is switched off', async (t) => {
@@ -226,6 +252,7 @@ test("Alt+Delete says when it couldn't delete the conversation, and stays put", 
   assert.equal(no(page).textContent, 'OK');
   assert.equal(page.document.activeElement, no(page));
   press(page, 'Tab', {}, page.document.activeElement);
+  press(page, 'ArrowRight', {}, page.document.activeElement);
   assert.equal(page.document.activeElement, no(page));
   no(page).click();
   assert.equal(dialog(page), null);
