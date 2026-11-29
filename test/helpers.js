@@ -219,6 +219,17 @@ export function fakeHost({
           const status = url.searchParams.get('status');
           return Object.values(host.statuses).filter((s) => s === status).length;
         }
+        // GET /api/conversations/search?status=…, as a page of conversations.
+        if (url.pathname.endsWith('/search')) {
+          const status = url.searchParams.get('status');
+          const ids = Object.keys(host.statuses).filter(
+            (id) => !status || host.statuses[id] === status,
+          );
+          return {
+            items: ids.map((id) => ({ id, execution_status: host.statuses[id] })),
+            next_page_id: null,
+          };
+        }
         // GET /api/conversations?ids=…, as the Agent Server's batch endpoint,
         // which takes at most 99 ids.
         const ids = url.searchParams.getAll('ids');

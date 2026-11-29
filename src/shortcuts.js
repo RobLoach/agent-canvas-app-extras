@@ -3,6 +3,7 @@
 import { el, FOCUS_RING, OWN_ATTR, UNREAD_ATTR } from './dom.js';
 import {
   canvasBase,
+  conversationKey,
   openConversationId,
   sidebarConversations,
 } from './canvas.js';
@@ -46,7 +47,7 @@ function shortcutList() {
   ];
 }
 
-export function keyboardShortcuts(host, loadConversations) {
+export function keyboardShortcuts(host) {
   let returnFocus = null;
   const help = () => document.getElementById(HELP_ID);
 
@@ -118,8 +119,8 @@ export function keyboardShortcuts(host, loadConversations) {
   }
 
   // The next sidebar conversation after the open one, round to the top, that
-  // waits for your confirmation, from the Agent Server, or else one Unread
-  // markers marks.
+  // waits for your confirmation, by the Agent Server's search, or else one
+  // Unread markers marks.
   async function openNeedingYou() {
     const conversations = sidebarConversations();
     const index = conversations.findIndex(({ key }) => key === openConversationId());
@@ -127,9 +128,12 @@ export function keyboardShortcuts(host, loadConversations) {
       ({ key }) => key !== openConversationId(),
     );
     if (!after.length) return;
-    const infos = await loadConversations(after.map(({ key }) => key)).catch(() => []);
+    const page = await host.agentServer
+      .request({ path: '/api/conversations/search?status=waiting_for_confirmation&limit=100' })
+      .catch(() => null);
+    const waiting = new Set((page?.items ?? []).map(({ id }) => conversationKey(id)));
     const next =
-      after.find((_, at) => infos[at]?.execution_status === 'waiting_for_confirmation') ??
+      after.find(({ key }) => waiting.has(key)) ??
       after.find(({ card }) => card.querySelector(`[${UNREAD_ATTR}]`));
     if (next) open(next.url);
   }

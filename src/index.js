@@ -92,7 +92,7 @@ export function activate(host) {
     watchUnread(loadConversations, checks),
     installableApp(host),
     collapseActivity,
-    keyboardShortcuts(host, loadConversations),
+    keyboardShortcuts(host),
   ];
   function each(method, ...args) {
     for (const feature of features) feature[method]?.(...args);

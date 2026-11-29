@@ -219,6 +219,22 @@ test('Alt+Shift+↓ opens the next conversation that needs you, from the message
   await flush();
 
   assert.deepEqual(host.navigations, [`/conversations/${B}?backend=local`]);
+  const asked = host.requests.filter((path) => !path.includes('/count'));
+  assert.deepEqual(asked, ['/api/conversations/search?status=waiting_for_confirmation&limit=100']);
+  assert.ok(!host.requests.some((path) => path.includes('?ids=')), 'no batch load');
+});
+
+test('Alt+Shift+↓ wraps round to the top for one that needs you', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${B}`,
+    body: BODY,
+    settings: ON,
+    statuses: { [A]: 'waiting_for_confirmation', [B]: 'idle' },
+  });
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  await flush();
+
+  assert.deepEqual(host.navigations, [`/conversations/${A}?backend=local`]);
 });
 
 test('Alt+Shift+↓ falls back to an unread conversation, and stays put without one', async (t) => {
