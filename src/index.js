@@ -37,6 +37,7 @@ import {
   watchCustomizeMenu,
 } from './pages.js';
 import { keyboardShortcuts } from './shortcuts.js';
+import { swipeSidebar } from './swipe.js';
 
 // The running copy's dispose, on the page's window. Canvas disposes an app
 // before activating it again; should a copy still be running anyway, the new
@@ -97,6 +98,7 @@ export function activate(host) {
     installableApp(host),
     collapseActivity,
     keyboardShortcuts(host),
+    swipeSidebar(),
   ];
   function each(method, ...args) {
     for (const feature of features) feature[method]?.(...args);
