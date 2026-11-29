@@ -77,7 +77,6 @@ Extras is checked against Agent Canvas with OpenHands Agent Server 1.59. It need
    ```
    github:RobLoach/openhands-app-extras
    ```
-   The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.19.0` to pin that version.
 4. Click **Install**
 5. **Enable** the Extras app
 6. Open **Customize > Extras**, under Apps, and turn on the features you want
