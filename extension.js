@@ -388,7 +388,7 @@ const SWITCHES = [
     key: 'responsiveTables',
     group: 'Chat',
     label: 'Responsive tables',
-    description: "Stack a table's cells under their headings when it's too wide for the chat.",
+    description: "Wrap a table's cells when it's too wide for the chat, or stack them under their headings if that's not enough.",
   },
   {
     key: 'keyboardShortcuts',
@@ -1563,15 +1563,20 @@ const TABLES_STYLE_ID = 'openhands-extras-responsive-tables';
 const TABLE_ATTR = 'data-extras-table';
 
 // Canvas's Markdown tables, each in a scroller that lets it run wider than
-// the chat. A stacked table is marked with TABLE_STACKED, and each cell
+// the chat, and as wide as its cells' text on one line. A table too wide is
+// first marked with TABLE_WRAPPED, sized to the chat so its cells wrap, and
+// only if it's still too wide with TABLE_STACKED instead. Each stacked cell
 // carries its column's heading in data-th, floated into the cell's padding
 // so the cell's own text, bold, code and links flow as one paragraph beside
 // it. These undo Canvas's widths, borders and nowrap, and rule a line between
 // rows.
 const MARKDOWN_TABLE = '[data-testid="markdown-table-scroll"] > table';
+const TABLE_WRAPPED = 'extras-wrapped';
 const TABLE_STACKED = 'extras-stacked';
+const WRAPPED = `[${TABLE_ATTR}].${TABLE_WRAPPED}`;
 const STACKED = `[${TABLE_ATTR}].${TABLE_STACKED}`;
 const RESPONSIVE_TABLES_CSS = `
+${WRAPPED} { width: auto; }
 ${STACKED}, ${STACKED} tbody, ${STACKED} tr { display: block; }
 ${STACKED} { width: 100%; min-width: 0; }
 ${STACKED} thead, ${STACKED} tbody th { display: none; }
@@ -1598,6 +1603,14 @@ function contentWidth(element) {
   return parseFloat(style.width) - edges;
 }
 
+// A table that fits is as wide as its scroller, but widths are rounded to
+// device pixels, so it may measure a fraction of a pixel wider.
+const FIT_TOLERANCE = 1;
+
+function tooWide(table) {
+  return table.getBoundingClientRect().width > contentWidth(table.parentElement) + FIT_TOLERANCE;
+}
+
 function labelCells(table) {
   const headings = [...(table.tHead?.rows[0]?.cells ?? [])].map((cell) => cell.textContent.trim());
   for (const body of table.tBodies) {
@@ -1610,20 +1623,24 @@ function labelCells(table) {
 }
 
 // Fit tables together: label them and put them all back, then measure them
-// all, then stack the ones too wide, so the browser lays the page out once
-// rather than once per table.
+// all and wrap the ones too wide, then measure those and stack the ones
+// still too wide, so the browser lays the page out twice rather than once
+// or twice per table.
 function fitTables(tables) {
   for (const table of tables) {
     labelCells(table);
-    table.classList.remove(TABLE_STACKED);
+    table.classList.remove(TABLE_WRAPPED, TABLE_STACKED);
   }
-  const wide = tables.filter((table) => table.offsetWidth > contentWidth(table.parentElement));
-  for (const table of wide) table.classList.add(TABLE_STACKED);
+  const wide = tables.filter(tooWide);
+  for (const table of wide) table.classList.add(TABLE_WRAPPED);
+  const wider = wide.filter(tooWide);
+  for (const table of wider) table.classList.replace(TABLE_WRAPPED, TABLE_STACKED);
 }
 
-// Stack a Markdown table while it's wider than its scroller, and put it back
-// once it fits, checked as the chat's width or the table changes, e.g. as
-// rows stream in, which also labels the new cells. Only attributes and a
+// Wrap a Markdown table's cells while it's wider than its scroller, or stack
+// it if that's not enough, and put it back once it fits, checked as the
+// chat's width or the table changes, e.g. as rows stream in, which also
+// labels the new cells. Only attributes and a
 // class are added, leaving the nodes React owns where they are.
 function watchResponsiveTables() {
   // Each table's scroller, which it's measured against.
@@ -1645,7 +1662,7 @@ function watchResponsiveTables() {
   function untrack(table) {
     const scroller = tables.get(table);
     tables.delete(table);
-    table.classList.remove(TABLE_STACKED);
+    table.classList.remove(TABLE_WRAPPED, TABLE_STACKED);
     table.removeAttribute(TABLE_ATTR);
     for (const cell of table.querySelectorAll('[data-th]')) cell.removeAttribute('data-th');
     observer?.unobserve(table);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { activateExtension, fakeHost, flush, setupPage } from './helpers.js';
 
-// A Markdown table as Canvas renders it, in its scroller, `width` pixels wide.
+// A Markdown table as Canvas renders it, in its scroller, 300 pixels wide.
 // jsdom has no layout, so the table's width is given, and the scroller's is
 // its style's.
 const markdownTable = (id) => `
@@ -19,7 +19,8 @@ const markdownTable = (id) => `
   </div>`;
 
 // A Canvas page with ResizeObservers to drive by hand, whose callbacks run on
-// the next "frame", and tables of the given widths.
+// the next "frame", and tables of the given widths: a number, or
+// [width, wrapped] for one that's narrower once its cells wrap.
 function openChat(t, widths, settings = { responsiveTables: true }) {
   const page = setupPage(t, {
     url: 'https://canvas.test/conversations/x',
@@ -47,11 +48,13 @@ function openChat(t, widths, settings = { responsiveTables: true }) {
   window.requestAnimationFrame = (callback) => setImmediate(callback);
   window.cancelAnimationFrame = (handle) => clearImmediate(handle);
   page.table = (id) => page.document.getElementById(id);
-  page.setWidth = (id, width) =>
-    Object.defineProperty(page.table(id), 'offsetWidth', {
-      configurable: true,
-      value: width,
+  page.setWidth = (id, width) => {
+    const [normal, wrapped = normal] = [width].flat();
+    const table = page.table(id);
+    table.getBoundingClientRect = () => ({
+      width: table.classList.contains('extras-wrapped') ? wrapped : normal,
     });
+  };
   for (const [id, width] of Object.entries(widths)) page.setWidth(id, width);
   // Canvas's chat or a table changed size.
   page.resize = async (id) => {
@@ -67,6 +70,7 @@ function openChat(t, widths, settings = { responsiveTables: true }) {
 }
 
 const stacked = (page, id) => page.table(id).classList.contains('extras-stacked');
+const wrapped = (page, id) => page.table(id).classList.contains('extras-wrapped');
 const labels = (page, id) =>
   [...page.table(id).querySelectorAll('tbody td')].map((td) => td.getAttribute('data-th'));
 const style = (page) => page.document.getElementById('openhands-extras-responsive-tables');
@@ -106,6 +110,37 @@ test('puts a table back once it fits, and stacks it again when it does not', asy
   assert.equal(stacked(page, 'wide'), true);
 });
 
+test('leaves a table that fits to within a pixel, as widths are rounded', async (t) => {
+  const page = openChat(t, { fits: 300.6, over: 301.5 });
+  await activateExtension(page, fakeHost());
+
+  assert.equal(wrapped(page, 'fits'), false);
+  assert.equal(stacked(page, 'fits'), false);
+  assert.equal(stacked(page, 'over'), true);
+});
+
+test("wraps a too-wide table's cells, and stacks it only if it's still too wide", async (t) => {
+  const page = openChat(t, { prose: [900, 300], code: [1400, 800] });
+  await activateExtension(page, fakeHost());
+
+  assert.equal(wrapped(page, 'prose'), true);
+  assert.equal(stacked(page, 'prose'), false);
+  assert.equal(wrapped(page, 'code'), false);
+  assert.equal(stacked(page, 'code'), true);
+});
+
+test('puts wrapped and stacked tables back when the chat widens', async (t) => {
+  const page = openChat(t, { prose: [900, 300], code: [1400, 800] });
+  await activateExtension(page, fakeHost());
+
+  for (const id of ['prose', 'code']) {
+    page.table(id).parentElement.style.width = '1500px';
+    await page.resize(id);
+    assert.equal(wrapped(page, id), false);
+    assert.equal(stacked(page, id), false);
+  }
+});
+
 test('labels rows and tables Canvas adds later', async (t) => {
   const page = openChat(t, {});
   await activateExtension(page, fakeHost());
@@ -136,10 +171,11 @@ test('leaves tables outside Markdown alone', async (t) => {
 });
 
 test('puts every table back when switched off or disabled', async (t) => {
-  const page = openChat(t, { wide: 500 });
+  const page = openChat(t, { wide: 500, prose: [900, 300] });
   const dispose = await activateExtension(page, fakeHost());
   const clean = () => {
     assert.equal(stacked(page, 'wide'), false);
+    assert.equal(wrapped(page, 'prose'), false);
     assert.deepEqual(labels(page, 'wide'), [null, null, null, null]);
     assert.equal(page.table('wide').hasAttribute('data-extras-table'), false);
     assert.equal(style(page), null);
@@ -151,6 +187,7 @@ test('puts every table back when switched off or disabled', async (t) => {
 
   await page.changeSettings({ responsiveTables: true });
   assert.equal(stacked(page, 'wide'), true);
+  assert.equal(wrapped(page, 'prose'), true);
 
   dispose();
   clean();

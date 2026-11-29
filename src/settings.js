@@ -40,7 +40,7 @@ export const SWITCHES = [
     key: 'responsiveTables',
     group: 'Chat',
     label: 'Responsive tables',
-    description: "Stack a table's cells under their headings when it's too wide for the chat.",
+    description: "Wrap a table's cells when it's too wide for the chat, or stack them under their headings if that's not enough.",
   },
   {
     key: 'keyboardShortcuts',
