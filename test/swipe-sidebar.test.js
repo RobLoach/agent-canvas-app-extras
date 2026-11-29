@@ -97,6 +97,18 @@ test('on phones, only a quick sideways swipe from the edge opens the drawer', as
   assert.equal(counts.menu, 0);
 });
 
+test('a quick flick counts, though shorter', async (t) => {
+  const { page } = await start(t, { body: MENU, settings: ON });
+  screen(page, false);
+  const counts = clicks(page);
+  // 40px in 50ms, then as far but too slow, then too short however quick.
+  await swipe(page, { from: 5, to: 45, ms: 50 });
+  assert.equal(counts.menu, 1);
+  await swipe(page, { from: 5, to: 45, ms: 200 });
+  await swipe(page, { from: 5, to: 20, ms: 10 });
+  assert.equal(counts.menu, 1);
+});
+
 test('a second finger or an open dialog stops a swipe', async (t) => {
   const { page } = await start(t, { body: MENU, settings: ON });
   screen(page, false);

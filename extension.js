@@ -2873,10 +2873,13 @@ const COLLAPSE_TOGGLE = '[data-testid="sidebar-collapse-toggle"]';
 
 // How far from the left edge a swipe that opens the sidebar starts, how far
 // it goes, and how long it takes at most, so a slow drag, e.g. selecting
-// text, isn't one. It's mostly sideways: twice as far across as up or down.
+// text, isn't one. A quick flick can be shorter, as long as it's this fast,
+// in px per ms. It's mostly sideways: twice as far across as up or down.
 const EDGE_PX = 32;
 const MIN_PX = 60;
 const MAX_MS = 800;
+const FLICK_PX = 24;
+const FLICK_SPEED = 0.5;
 
 // Canvas's md breakpoint, where its rail replaces the drawer, in the
 // browser's own rem, as media queries are.
@@ -2912,10 +2915,13 @@ function swipeSidebar() {
     const touch = event.changedTouches[0];
     const from = start;
     start = null;
-    if (!from || !touch || event.touches.length || Date.now() - from.time > MAX_MS) return;
+    const ms = Date.now() - (from?.time ?? 0);
+    if (!from || !touch || event.touches.length || ms > MAX_MS) return;
     const dx = touch.clientX - from.x;
     const dy = touch.clientY - from.y;
-    if (Math.abs(dx) < MIN_PX || Math.abs(dy) * 2 > Math.abs(dx)) return;
+    const across = Math.abs(dx);
+    const far = across >= MIN_PX || (across >= FLICK_PX && across >= FLICK_SPEED * ms);
+    if (!far || Math.abs(dy) * 2 > across) return;
     if (dialogOpen()) return;
     buttonFor(from, dx > 0)?.click();
   };
