@@ -45,8 +45,6 @@ function openChat(t, widths, settings = { responsiveTables: true }) {
       this.targets.clear();
     }
   };
-  window.requestAnimationFrame = (callback) => setImmediate(callback);
-  window.cancelAnimationFrame = (handle) => clearImmediate(handle);
   page.table = (id) => page.document.getElementById(id);
   page.setWidth = (id, width) => {
     const [normal, wrapped = normal] = [width].flat();

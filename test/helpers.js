@@ -77,6 +77,10 @@ export function setupPage(
     page.badge = 0;
   };
 
+  // Frames come at once, as jsdom doesn't draw.
+  window.requestAnimationFrame = (callback) => setImmediate(callback);
+  window.cancelAnimationFrame = (handle) => clearImmediate(handle);
+
   // Images fail to load, as jsdom doesn't load them.
   window.Image = class {
     set src(url) {

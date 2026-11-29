@@ -2951,20 +2951,31 @@ function activate(host) {
   }
   each('refresh');
   // One body observer for all: Canvas renders Customize's menu, re-renders
-  // the chat as a run's events stream in, and may re-mount its themed root. Changes to only our own elements are the features'
-  // doing, and would just run them again for nothing.
+  // the chat as a run's events stream in, and may re-mount its themed root.
+  // Changes to only our own elements are the features' doing, and would just
+  // run them again for nothing. The rest are gathered and handed to the
+  // features once per frame, before it's drawn.
   //
   // Canvas keeps rendering in a hidden tab, where nobody sees the page: only
   // the agent status hears of changes there, to check runs it follows, and
   // the rest catch up once the tab shows again.
   let missed = false;
+  let pending = [];
+  let frame = 0;
+  const onFrame = () => {
+    frame = 0;
+    const records = pending;
+    pending = [];
+    each('onDomChange', records);
+  };
   const observer = new MutationObserver((records) => {
     if (records.every(ownChange)) return;
     if (document.hidden) {
       missed = true;
       agentStatus.onDomChange();
     } else {
-      each('onDomChange', records);
+      pending.push(...records);
+      frame ||= window.requestAnimationFrame(onFrame);
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
@@ -2981,6 +2992,7 @@ function activate(host) {
     disposed = true;
     if (window[INSTANCE] === dispose) delete window[INSTANCE];
     observer.disconnect();
+    window.cancelAnimationFrame(frame);
     document.removeEventListener('visibilitychange', onVisibility);
     checks.cancel();
     clearTimeout(poll);
