@@ -192,7 +192,7 @@ export function fakeHost({
 } = {}) {
   const host = {
     apiVersion: '1',
-    extension: { name: 'agent-canvas-app-extras', version: '0.0.0', resolvedRef: null },
+    extension: { name: 'openhands-app-extras', version: '0.0.0', resolvedRef: null },
     backend: { id: 'test', kind: 'local', orgId: null },
     statuses,
     titles,

@@ -274,7 +274,7 @@ describe('Accessibility switches', () => {
 });
 
 describe('Font size', () => {
-  const SETTINGS_URL = 'https://canvas.test/extensions/agent-canvas-app-extras/settings';
+  const SETTINGS_URL = 'https://canvas.test/extensions/openhands-app-extras/settings';
   const style = (page) => page.document.getElementById('openhands-extras-font-size')?.textContent;
   const select = (page) => page.document.querySelector('[data-testid="extras-fontSize-select"]');
   function choose(page, value) {

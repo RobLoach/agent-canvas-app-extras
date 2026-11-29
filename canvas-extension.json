@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "name": "agent-canvas-app-extras",
+  "name": "openhands-app-extras",
   "display_name": "Extras",
   "version": "0.18.0",
   "description": "Agent status in your tab and app icon, notifications, unread markers, keyboard shortcuts, a quieter chat and more.",

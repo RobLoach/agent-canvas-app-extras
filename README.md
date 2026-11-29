@@ -1,4 +1,4 @@
-# Agent Canvas App: Extras
+# OpenHands App: Extras
 
 An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI tweaks: agent status in your browser tab and app icon, desktop notifications, unread markers, keyboard shortcuts, and a quieter chat.
 
@@ -56,7 +56,7 @@ Extras is checked against OpenHands 1.40. It needs a local Agent Server, as Canv
 2. Click **Add app** at the top right
 3. For the App source, enter:
    ```
-   github:RobLoach/agent-canvas-app-extras
+   github:RobLoach/openhands-app-extras
    ```
    The form also takes an optional ref: leave it empty to follow `master`, or enter a release tag such as `v0.18.0` to pin that version.
 4. Click **Install**
@@ -68,7 +68,7 @@ Extras is checked against OpenHands 1.40. It needs a local Agent Server, as Canv
 Feel free to propose more features in the issue queue.
 
 - The app's source is in [`src/`](src), one module per feature, from [`src/index.js`](src/index.js). Canvas loads an app from one file, so `npm run build` bundles them with Rollup into [`extension.js`](extension.js), which is checked in. `npm test` builds it first, and CI checks it matches `src/`.
-- The settings page is an app page, which Canvas serves at `/extensions/agent-canvas-app-extras/settings`, as it has no way for an app to add a page under Customize. The app adds the settings page to Customize's menu itself, and hides its own sidebar link.
+- The settings page is an app page, which Canvas serves at `/extensions/openhands-app-extras/settings`, as it has no way for an app to add a page under Customize. The app adds the settings page to Customize's menu itself, and hides its own sidebar link.
 - Canvas has no app API for settings, tab titles or page styles yet. The app works with Canvas's markup directly (its app card, chat, sidebar and title), so an OpenHands update that changes it can break a feature.
 - Settings, runs that ended while you were away, what you've read and the conversation you're looking at are kept in the browser's `localStorage`, under `openhands-extras:settings`, `:unseen`, `:read` and `:viewing`, so they're per browser rather than per backend.
 - While a feature that needs conversation statuses is on, the app asks the Agent Server for them, and for unread markers, in one request when the chat changes, at most once per **Check for changes every**, and that often while a run is going or for the counts and unread markers. Unread markers asks about every conversation in the sidebar at most once a minute, as the Agent Server sends each one's whole history of costs, and in between only about new ones. Nothing is requested while those features are off, and unread markers rest while the tab is hidden.

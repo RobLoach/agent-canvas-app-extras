@@ -12,10 +12,10 @@ import {
 
 const CARDS = `
   <article data-testid="canvas-extension-card-demo-page"><header></header><footer></footer></article>
-  <article id="card" data-testid="canvas-extension-card-agent-canvas-app-extras">
+  <article id="card" data-testid="canvas-extension-card-openhands-app-extras">
     <header></header><p>Description</p><footer></footer>
   </article>`;
-const SETTINGS_PATH = '/extensions/agent-canvas-app-extras/settings';
+const SETTINGS_PATH = '/extensions/openhands-app-extras/settings';
 const SETTINGS_URL = `https://canvas.test${SETTINGS_PATH}`;
 // Customize's menu, as Canvas renders it.
 const MENU =
@@ -79,7 +79,7 @@ test("adds Extras under Apps in Customize's menu", async (t) => {
 test("hides the settings page's sidebar link", async (t) => {
   const { page } = await start(t);
   const style = page.document.getElementById('openhands-extras-sidebar').textContent;
-  assert.match(style, /sidebar-canvas-extension-agent-canvas-app-extras-settings/);
+  assert.match(style, /sidebar-canvas-extension-openhands-app-extras-settings/);
 });
 
 test('lists every switch under its group on the settings page, beside Customize', async (t) => {
