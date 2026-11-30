@@ -2485,7 +2485,10 @@ function keyboardShortcuts(host) {
       return;
     }
     if (!settings.keyboardShortcuts || event.defaultPrevented || event.isComposing) return;
-    const action = actionFor(event, typing(event.target));
+    const inField = typing(event.target);
+    // Other fields keep their keys, e.g. Alt+↓ opening a list.
+    if (inField && !event.target.closest(COMPOSER)) return;
+    const action = actionFor(event, inField);
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
     // A shortcut that fails, as it throws or rejects, says so in the console.

@@ -31,7 +31,7 @@ Every feature starts off, with **Check for changes every** at 10 seconds and **F
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> | Approves the agent's pending action, in Canvas. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | Rejects the agent's pending action, in Canvas. |
 
-On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> and <kbd>Alt</kbd>+<kbd>Delete</kbd> work from the message box too. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest.
+On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> and <kbd>Alt</kbd>+<kbd>Delete</kbd> work from the message box too, but not from other fields. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest.
 
 ### Sidebar
 

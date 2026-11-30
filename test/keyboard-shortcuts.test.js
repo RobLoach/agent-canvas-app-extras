@@ -325,6 +325,27 @@ test('leaves keys typed into a field, and ones Canvas handled, alone', async (t)
   assert.equal(help(page), null);
 });
 
+test("leaves Alt keys to fields other than the message box, e.g. a select's Alt+↓", async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: `${BODY}<select><option>Default</option></select>`,
+    settings: ON,
+  });
+  for (const field of ['select', 'textarea']) {
+    const target = page.document.querySelector(field);
+    for (const key of ['ArrowDown', 'ArrowUp', 'Delete']) {
+      assert.equal(press(page, key, { altKey: true }, target).defaultPrevented, false, `${field} ${key}`);
+    }
+  }
+  await flush();
+  assert.deepEqual(host.navigations, []);
+  assert.equal(dialog(page), null);
+
+  // The message box still moves on.
+  press(page, 'ArrowDown', { altKey: true }, page.document.querySelector('[data-testid="chat-input"]'));
+  assert.equal(host.navigations.length, 1);
+});
+
 test('closes the list when switched off', async (t) => {
   const { page } = await start(t, { body: BODY, settings: ON });
   press(page, '?');
