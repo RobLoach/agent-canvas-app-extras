@@ -402,3 +402,20 @@ test("still chimes for the open conversation when Canvas's settings fail to load
   await finish(page, host, A, 'waiting_for_confirmation');
   assert.deepEqual(page.tones, [880, 660]);
 });
+
+test('keeps only the newest 50 runs that ended while you were away', async (t) => {
+  const old = Array.from({ length: 60 }, (_, index) => index.toString(16).padStart(32, '0'));
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    settings: { tabStatus: true },
+    statuses: { [A]: 'running', ...Object.fromEntries(old.map((id) => [id, 'finished'])) },
+    before: (page) => page.window.localStorage.setItem(UNSEEN, JSON.stringify(old)),
+  });
+  page.hidden = true;
+  await finish(page, host);
+
+  const kept = JSON.parse(unseen(page));
+  assert.equal(kept.length, 50);
+  assert.equal(kept.at(-1), A);
+  assert.ok(!kept.includes(old[0]));
+});

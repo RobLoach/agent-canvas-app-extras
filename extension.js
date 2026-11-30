@@ -802,9 +802,6 @@ function tabTitle() {
     if (current !== next) setTitle(next);
   };
 }
-
-// Runs that ended while you were away, until you open them: kept in
-// localStorage, so they're shared by every Canvas window and survive reloads.
 const unseenRuns = {
   load() {
     const ids = readJson(UNSEEN_KEY, []);
@@ -817,7 +814,7 @@ const unseenRuns = {
     if (ids.has(id) === unseen) return;
     if (unseen) ids.add(id);
     else ids.delete(id);
-    writeJson(UNSEEN_KEY, ids.size ? [...ids] : null);
+    writeJson(UNSEEN_KEY, ids.size ? [...ids].slice(-50) : null);
   },
   clear: () => writeJson(UNSEEN_KEY, null),
 };
@@ -851,7 +848,9 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
   const needsYou = () =>
     !disposed && counting() ? waiting + unseenRuns.load().size : 0;
 
+  // None once you've opened another page, until the next check follows it.
   function badge() {
+    if (openId !== openConversationId()) return null;
     const open = settings.tabStatus && conversations.get(openId);
     const current = open && STATUS_BADGES[open.status];
     return current && (ACTIVE_STATUSES.has(open.status) || open.sawActive)
