@@ -155,6 +155,26 @@ test('labels rows and tables Canvas adds later', async (t) => {
   assert.deepEqual(labels(page, 'later').slice(-2), ['Name', 'Status']);
 });
 
+test('only looks for tables when a change could bring one', async (t) => {
+  const page = openChat(t, { first: 500 });
+  await activateExtension(page, fakeHost());
+  const searches = t.mock.method(page.document, 'querySelectorAll');
+
+  // A reply streams in, word by word.
+  const reply = page.document.createElement('p');
+  page.document.getElementById('chat').append(reply);
+  await flush();
+  const before = searches.mock.callCount();
+  for (const word of ['All', 'tests', 'pass']) {
+    reply.append(` ${word}`);
+    await flush();
+  }
+  const tableSearches = searches.mock.calls.slice(before).filter(({ arguments: [selector] }) =>
+    selector.includes('markdown-table-scroll'),
+  );
+  assert.equal(tableSearches.length, 0);
+});
+
 test('leaves tables outside Markdown alone', async (t) => {
   const page = openChat(t, {});
   page.document.body.insertAdjacentHTML(
