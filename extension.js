@@ -2792,8 +2792,8 @@ function watchCustomizeMenu(host) {
 
 // The settings page: Customize's menu, as Canvas draws it on its own pages,
 // beside the switches under their groups. Its reset button passes no
-// settings, putting every switch back, and offers to undo that. Settings
-// changed in another tab redraw the switches.
+// settings, putting every switch back. Settings changed in another tab
+// redraw the switches.
 function settingsPage(host, onChange) {
   let list = null;
   let showShortcutsButton = null;
@@ -2802,19 +2802,12 @@ function settingsPage(host, onChange) {
   // Customize's menu, and the other apps' pages it lists after Extras.
   let menu = null;
   let otherApps = '';
-  // The settings before Reset, until you undo it or change one.
-  let beforeReset = null;
-  const change = (next) => {
-    beforeReset = null;
-    onChange(next);
-  };
-
   // Redraws the page, keeping focus where it was, e.g. on a switch another
-  // tab turned, or moving it to focusTo, as Reset and Undo hand it over.
-  function render(focusTo) {
+  // tab turned.
+  function render() {
     if (!list) return;
     const active = document.activeElement;
-    const focused = list.contains(active) && (focusTo ?? active.dataset.testid);
+    const focused = list.contains(active) && active.dataset.testid;
     // It spans both columns of its group's grid.
     showShortcutsButton = textButton(
       'extras-show-shortcuts',
@@ -2828,7 +2821,7 @@ function settingsPage(host, onChange) {
       pageSection(
         group,
         ...SWITCHES.filter((item) => item.group === group).map((item) => {
-          const block = (item.options ? buildChoice : buildSwitch)(item, change);
+          const block = (item.options ? buildChoice : buildSwitch)(item, onChange);
           if (item.key === 'checkInterval') checkIntervalChoice = block;
           if (TRY_IT[item.key]) {
             const [testid, text, action] = TRY_IT[item.key];
@@ -2848,25 +2841,11 @@ function settingsPage(host, onChange) {
       ),
     );
     const resetButton = textButton('extras-reset-settings', 'Reset settings', () => {
-      const before = settings;
-      change(null);
-      beforeReset = before;
-      render('extras-undo-reset');
+      onChange(null);
+      render();
     });
-    const reset = el('div', 'flex flex-wrap items-center gap-3', resetButton);
-    if (beforeReset) {
-      const status = el('span', 'text-sm text-tertiary-light', 'Every setting is back to its default.');
-      status.setAttribute('role', 'status');
-      reset.append(
-        status,
-        textButton('extras-undo-reset', 'Undo', () => {
-          change(beforeReset);
-          render('extras-reset-settings');
-        }),
-      );
-    }
     checkIntervalChoice.hidden = !checking();
-    list.replaceChildren(...groups, reset);
+    list.replaceChildren(...groups, resetButton);
     // A control that's gone leaves focus on Reset.
     if (!focused) return;
     (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });

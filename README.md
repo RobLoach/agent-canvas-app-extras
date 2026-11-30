@@ -4,7 +4,7 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 
 ## Features
 
-Every feature starts off, with **Check for changes every** at 10 seconds and **Font size** at Default. The settings page lists them under a heading for each group, laid out as Canvas's own settings pages are. A setting that does nothing without another is hidden until you turn that one on, and **Reset settings** offers to **Undo**.
+Every feature starts off, with **Check for changes every** at 10 seconds and **Font size** at Default. The settings page lists them under a heading for each group, laid out as Canvas's own settings pages are. A setting that does nothing without another is hidden until you turn that one on, and **Reset settings** turns everything back to its default.
 
 ### Chat
 
