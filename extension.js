@@ -44,13 +44,16 @@ const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus
 const HAS_FOCUS_RING =
   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
 
-function textButton(testid, text, onClick, look = 'underline') {
-  const button = el('button', `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text);
-  button.type = 'button';
-  button.dataset.testid = testid;
-  button.addEventListener('click', onClick);
-  return button;
+function button(testid, className, text, onClick) {
+  const element = el('button', className, text);
+  element.type = 'button';
+  element.dataset.testid = testid;
+  element.addEventListener('click', onClick);
+  return element;
 }
+
+const textButton = (testid, text, onClick, look = 'underline') =>
+  button(testid, `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text, onClick);
 
 // The parts of this app's pages, as Canvas lays out its settings pages: the
 // header of its settings screens, and a section, headed as on its Application
@@ -2221,13 +2224,8 @@ const DANGER_CLASS = 'bg-feedback-error text-contrast-foreground hover:bg-feedba
 // The keys that go to the other button.
 const MOVE_KEYS = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
-function button(testid, text, look, onClick) {
-  const element = el('button', `${BUTTON_CLASS} ${look}`, text);
-  element.type = 'button';
-  element.dataset.testid = testid;
-  element.addEventListener('click', onClick);
-  return element;
-}
+// The open dialog's close().
+let closeOpen = null;
 
 // Asks the question, with a button to confirm, which has focus, and one to
 // cancel. Cancelling is also Esc or a click outside it. Without confirm, it
@@ -2239,12 +2237,13 @@ function button(testid, text, look, onClick) {
 // to where it was as it closes. There's one at a time. It's aria-modal, so
 // Extras' own shortcuts leave keys to it, as they do Canvas's dialogs.
 function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
-  document.getElementById(DIALOG_ID)?.remove();
+  closeOpen?.();
   const before = document.activeElement;
   let open = true;
   const close = () => {
     if (!open) return;
     open = false;
+    if (closeOpen === close) closeOpen = null;
     window.removeEventListener('keydown', onKeyDown, true);
     const hadFocus = root.contains(document.activeElement);
     root.remove();
@@ -2260,9 +2259,12 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   titleElement.id = `${DIALOG_ID}-title`;
   const descriptionElement = el('span', DESCRIPTION_CLASS$1, description);
   descriptionElement.id = `${DIALOG_ID}-description`;
-  const cancelButton = button('extras-dialog-cancel', cancel, SECONDARY_CLASS, () => answer(false));
+  const cancelButton = button('extras-dialog-cancel', `${BUTTON_CLASS} ${SECONDARY_CLASS}`, cancel, () =>
+    answer(false),
+  );
   const confirmButton =
-    confirm && button('extras-dialog-confirm', confirm, DANGER_CLASS, () => answer(true));
+    confirm &&
+    button('extras-dialog-confirm', `${BUTTON_CLASS} ${DANGER_CLASS}`, confirm, () => answer(true));
   const backdrop = el('div', BACKDROP_CLASS);
   backdrop.addEventListener('click', () => answer(false));
   const root = el(
@@ -2303,6 +2305,7 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   window.addEventListener('keydown', onKeyDown, true);
   document.body.append(root);
   (confirmButton || cancelButton).focus();
+  closeOpen = close;
   return close;
 }
 

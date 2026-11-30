@@ -444,3 +444,25 @@ test("lists Canvas's own approve and reject shortcuts", async (t) => {
   assert.match(help(page).textContent, /Approve the agent's pending action/);
   assert.match(help(page).textContent, /Reject the agent's pending action/);
 });
+
+test('a dialog that replaces another takes its keys over', async (t) => {
+  const { page, host } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+  // The first delete hangs, then fails while you're asked again.
+  let fail;
+  const request = host.agentServer.request;
+  host.agentServer.request = (options) =>
+    options.method === 'DELETE'
+      ? new Promise((resolve, reject) => (fail = () => reject(new Error('Not Found'))))
+      : request(options);
+  noConfirm(page);
+  press(page, 'Delete', { altKey: true });
+  yes(page).click();
+  press(page, 'Delete', { altKey: true });
+  fail();
+  await flush();
+  assert.match(dialog(page).textContent, /Couldn't delete/);
+
+  // Esc closes the dialog on screen, rather than the one it replaced.
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(dialog(page), null);
+});

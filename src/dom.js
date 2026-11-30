@@ -43,13 +43,16 @@ export const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-
 export const HAS_FOCUS_RING =
   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
 
-export function textButton(testid, text, onClick, look = 'underline') {
-  const button = el('button', `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text);
-  button.type = 'button';
-  button.dataset.testid = testid;
-  button.addEventListener('click', onClick);
-  return button;
+export function button(testid, className, text, onClick) {
+  const element = el('button', className, text);
+  element.type = 'button';
+  element.dataset.testid = testid;
+  element.addEventListener('click', onClick);
+  return element;
 }
+
+export const textButton = (testid, text, onClick, look = 'underline') =>
+  button(testid, `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text, onClick);
 
 // The parts of this app's pages, as Canvas lays out its settings pages: the
 // header of its settings screens, and a section, headed as on its Application
