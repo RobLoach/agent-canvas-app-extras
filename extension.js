@@ -244,8 +244,10 @@ function closeAudio() {
 }
 
 // Two short falling tones, made on the fly so the app needs no sound file.
+// Until then the context is suspended, and tones started now would wait for
+// the next click to all play at once.
 function playChime() {
-  if (unlockAudio()) return;
+  if (unlockAudio() || audio.state === 'suspended') return;
   const start = audio.currentTime;
   [880, 660].forEach((frequency, index) => {
     const at = start + index * 0.18;
@@ -258,6 +260,13 @@ function playChime() {
     oscillator.start(at);
     oscillator.stop(at + 0.16);
   });
+}
+
+// Play chime, from a click, which resumes the context, though not at once.
+async function tryChime() {
+  if (unlockAudio()) return;
+  await audio.resume?.();
+  playChime();
 }
 
 // Conversation statuses, and how Tab status and notifications show them.
@@ -2632,7 +2641,7 @@ function buildSwitch(item, onChange) {
 // Buttons to try a switch's feature, shown under it while it's on.
 const TRY_IT = {
   notifications: ['extras-test-notification', 'Send a test notification', testNotification],
-  notificationSounds: ['extras-play-chime', 'Play chime', playChime],
+  notificationSounds: ['extras-play-chime', 'Play chime', tryChime],
 };
 
 // Whether a setting that checks the Agent Server for changes is on: those

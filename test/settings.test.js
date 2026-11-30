@@ -451,6 +451,20 @@ test('plays the chime from Play chime', async (t) => {
   await openSettings(page);
 
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  await flush();
+  assert.deepEqual(page.tones, [880, 660]);
+});
+
+test('plays the chime from Play chime once the browser lets sound resume', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
+  // Suspended, as before any click, until the click resumes it.
+  const { prototype } = page.window.AudioContext;
+  Object.defineProperty(prototype, 'state', { get() { return this.running ? 'running' : 'suspended'; } });
+  prototype.resume = async function () { this.running = true; };
+  await openSettings(page);
+
+  page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  await flush();
   assert.deepEqual(page.tones, [880, 660]);
 });
 

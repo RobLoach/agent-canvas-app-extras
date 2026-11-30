@@ -14,7 +14,7 @@ import { STORAGE_KEY } from './storage.js';
 import { settings, SWITCH_GROUPS, SWITCHES } from './settings.js';
 import { showShortcuts } from './shortcuts.js';
 import { testNotification } from './notifications.js';
-import { playChime } from './audio.js';
+import { tryChime } from './audio.js';
 
 // Class strings mirror Canvas's ToggleSwitchVisual (src/ui/toggle-switch.tsx)
 // so the switch picks up the same compiled Tailwind styles. The checkbox it
@@ -116,7 +116,7 @@ function buildSwitch(item, onChange) {
 // Buttons to try a switch's feature, shown under it while it's on.
 const TRY_IT = {
   notifications: ['extras-test-notification', 'Send a test notification', testNotification],
-  notificationSounds: ['extras-play-chime', 'Play chime', playChime],
+  notificationSounds: ['extras-play-chime', 'Play chime', tryChime],
 };
 
 // Whether a setting that checks the Agent Server for changes is on: those

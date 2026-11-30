@@ -123,6 +123,16 @@ test('strips Markdown from the final reply and cuts it on a word', async (t) => 
   assert.ok(Array.from(body).length <= 201, body);
 });
 
+test("doesn't queue a chime while the browser still holds sound back", async (t) => {
+  const { page, host } = await watchRun(t, { notificationSounds: true });
+  // As before any click or key press since the page loaded.
+  Object.defineProperty(page.window.AudioContext.prototype, 'state', { get: () => 'suspended' });
+  page.hidden = true;
+  await finish(page, host, A, 'waiting_for_confirmation');
+
+  assert.deepEqual(page.tones, []);
+});
+
 test('chimes when a run needs confirmation while you are away', async (t) => {
   const { page, host } = await watchRun(t, { notificationSounds: true });
   page.hidden = true;
