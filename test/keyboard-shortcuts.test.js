@@ -405,6 +405,31 @@ test('Alt+Shift+↓ opens the next conversation that needs you, from the message
   assert.ok(!host.requests.some((path) => path.includes('?ids=')), 'no batch load');
 });
 
+test('Alt+Shift+↓ searches once while held, and once at a time', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+    statuses: { [A]: 'idle', [B]: 'waiting_for_confirmation' },
+  });
+  const searches = () => host.requests.filter((path) => path.includes('/search')).length;
+  // Held down, the key repeats.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  for (let repeat = 0; repeat < 5; repeat++) {
+    press(page, 'ArrowDown', { altKey: true, shiftKey: true, repeat: true });
+  }
+  // Pressed again before the first search answers.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  await flush();
+  assert.equal(searches(), 1);
+  assert.equal(host.navigations.length, 1);
+
+  // Once it's answered, another press searches again.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  await flush();
+  assert.equal(searches(), 2);
+});
+
 test('Alt+Shift+↓ wraps round to the top for one that needs you', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${B}`,

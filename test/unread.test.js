@@ -194,6 +194,19 @@ test('between the minutes, asks only about conversations it does not know yet', 
   assert.equal(loads().at(-1), `/api/conversations?ids=${C}`);
 });
 
+test('asks once about a card the Agent Server has no time for, e.g. one just deleted', async (t) => {
+  const { page, host } = await open(t);
+  const C = 'cccccccccccccccccccccccccccccccc';
+  const asked = () => host.requests.filter((path) => path.includes(C)).length;
+  page.document
+    .querySelector('[data-testid="conversation-panel"]')
+    .insertAdjacentHTML('beforeend', card(C, 'Gamma'));
+  for (let check = 0; check < 4; check++) await page.check();
+
+  assert.equal(asked(), 1);
+  assert.deepEqual(unread(page), []);
+});
+
 test("doesn't redraw the sidebar as the chat changes", async (t) => {
   const { page } = await open(t);
   let searches = 0;

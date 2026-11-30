@@ -126,16 +126,21 @@ export function keyboardShortcuts(host) {
   // The next sidebar conversation after the open one, round to the top, that
   // waits for your confirmation, by the Agent Server's search, or else one
   // Unread markers marks.
+  // One search at a time, as each press asks the Agent Server.
+  let searching = false;
   async function openNeedingYou() {
+    if (searching) return;
     const conversations = sidebarConversations();
     const index = conversations.findIndex(({ key }) => key === openConversationId());
     const after = [...conversations.slice(index + 1), ...conversations.slice(0, index + 1)].filter(
       ({ key }) => key !== openConversationId(),
     );
     if (!after.length) return;
+    searching = true;
     const page = await host.agentServer
       .request({ path: '/api/conversations/search?status=waiting_for_confirmation&limit=100' })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => (searching = false));
     const waiting = new Set((page?.items ?? []).map(({ id }) => conversationKey(id)));
     const next =
       after.find(({ key }) => waiting.has(key)) ??
@@ -182,7 +187,8 @@ export function keyboardShortcuts(host) {
   function actionFor(event, inField) {
     if (event.ctrlKey || event.metaKey) return null;
     if (event.altKey) {
-      if (event.shiftKey) return event.key === 'ArrowDown' ? openNeedingYou : null;
+      // Not again as the key repeats, held down.
+      if (event.shiftKey) return event.key === 'ArrowDown' && !event.repeat ? openNeedingYou : null;
       if (event.key === 'ArrowUp') return () => openNeighbour(-1);
       if (event.key === 'ArrowDown') return () => openNeighbour(1);
       if (event.code === 'KeyN' && !inField) return () => host.navigate('/conversations');

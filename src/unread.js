@@ -141,9 +141,11 @@ export function watchUnread(host, loadConversations, checks) {
     try {
       if (keys.length) {
         const infos = await loadConversations(keys);
+        // One the Agent Server has no time for, e.g. just deleted, is known,
+        // and never unread, so it isn't asked about again until the sweep.
         infos.forEach((info, index) => {
           const at = Date.parse(info?.updated_at);
-          if (!Number.isNaN(at)) updated.set(keys[index], at);
+          updated.set(keys[index], Number.isNaN(at) ? -Infinity : at);
         });
       }
       if (sweepDue) await sweep();
