@@ -44,13 +44,16 @@ const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus
 const HAS_FOCUS_RING =
   'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus';
 
-function textButton(testid, text, onClick, look = 'underline') {
-  const button = el('button', `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text);
-  button.type = 'button';
-  button.dataset.testid = testid;
-  button.addEventListener('click', onClick);
-  return button;
+function button(testid, className, text, onClick) {
+  const element = el('button', className, text);
+  element.type = 'button';
+  element.dataset.testid = testid;
+  element.addEventListener('click', onClick);
+  return element;
 }
+
+const textButton = (testid, text, onClick, look = 'underline') =>
+  button(testid, `w-fit cursor-pointer rounded-sm text-sm ${look} ${FOCUS_RING}`, text, onClick);
 
 // The parts of this app's pages, as Canvas lays out its settings pages: the
 // header of its settings screens, and a section, headed as on its Application
@@ -244,8 +247,10 @@ function closeAudio() {
 }
 
 // Two short falling tones, made on the fly so the app needs no sound file.
+// Until then the context is suspended, and tones started now would wait for
+// the next click to all play at once.
 function playChime() {
-  if (unlockAudio()) return;
+  if (unlockAudio() || audio.state === 'suspended') return;
   const start = audio.currentTime;
   [880, 660].forEach((frequency, index) => {
     const at = start + index * 0.18;
@@ -258,6 +263,13 @@ function playChime() {
     oscillator.start(at);
     oscillator.stop(at + 0.16);
   });
+}
+
+// Play chime, from a click, which resumes the context, though not at once.
+async function tryChime() {
+  if (unlockAudio()) return;
+  await audio.resume?.();
+  playChime();
 }
 
 // Conversation statuses, and how Tab status and notifications show them.
@@ -802,9 +814,6 @@ function tabTitle() {
     if (current !== next) setTitle(next);
   };
 }
-
-// Runs that ended while you were away, until you open them: kept in
-// localStorage, so they're shared by every Canvas window and survive reloads.
 const unseenRuns = {
   load() {
     const ids = readJson(UNSEEN_KEY, []);
@@ -817,7 +826,7 @@ const unseenRuns = {
     if (ids.has(id) === unseen) return;
     if (unseen) ids.add(id);
     else ids.delete(id);
-    writeJson(UNSEEN_KEY, ids.size ? [...ids] : null);
+    writeJson(UNSEEN_KEY, ids.size ? [...ids].slice(-50) : null);
   },
   clear: () => writeJson(UNSEEN_KEY, null),
 };
@@ -851,7 +860,9 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
   const needsYou = () =>
     !disposed && counting() ? waiting + unseenRuns.load().size : 0;
 
+  // None once you've opened another page, until the next check follows it.
   function badge() {
+    if (openId !== openConversationId()) return null;
     const open = settings.tabStatus && conversations.get(openId);
     const current = open && STATUS_BADGES[open.status];
     return current && (ACTIVE_STATUSES.has(open.status) || open.sawActive)
@@ -1172,8 +1183,11 @@ function watchUnread(host, loadConversations, checks) {
   const updated = new Map();
   let sweptAt = -Infinity;
   let sweptTo = -Infinity;
-  // The conversation open when the markers were last drawn.
+  // The conversation open when the markers were last drawn, and the ones you
+  // left since the last check, with when: what they had then counts as read,
+  // though it may not have been fetched while you were there.
   let drawnOpen;
+  const left = new Map();
   // What you've read, as stored, loaded again when another window changes it.
   let state = null;
   let active = false;
@@ -1184,6 +1198,7 @@ function watchUnread(host, loadConversations, checks) {
 
   function render() {
     const open = openKey();
+    if (drawnOpen && drawnOpen !== open) left.set(drawnOpen, Date.now());
     drawnOpen = open;
     if (state && open && updated.has(open) && !(state.seen[open] >= updated.get(open))) {
       state.seen[open] = updated.get(open);
@@ -1235,7 +1250,7 @@ function watchUnread(host, loadConversations, checks) {
     // The open conversation is always asked about, so what you saw of it is
     // up to date when you leave it.
     const open = openConversationId();
-    const keys = [...cards].filter((key) => !updated.has(key) || key === open);
+    const keys = [...cards].filter((key) => !updated.has(key) || key === open || left.has(key));
     const startedAt = Date.now();
     // Asking for every card counts as a sweep.
     const all = keys.length === cards.size;
@@ -1244,9 +1259,11 @@ function watchUnread(host, loadConversations, checks) {
     try {
       if (keys.length) {
         const infos = await loadConversations(keys);
+        // One the Agent Server has no time for, e.g. just deleted, is known,
+        // and never unread, so it isn't asked about again until the sweep.
         infos.forEach((info, index) => {
           const at = Date.parse(info?.updated_at);
-          if (!Number.isNaN(at)) updated.set(keys[index], at);
+          updated.set(keys[index], Number.isNaN(at) ? -Infinity : at);
         });
       }
       if (sweepDue) await sweep();
@@ -1264,6 +1281,15 @@ function watchUnread(host, loadConversations, checks) {
     state ??= readState.load();
     if (!state && updated.size) {
       state = { since: Math.max(...updated.values()), seen: {} };
+      readState.save(state);
+    }
+    if (state && left.size) {
+      for (const [key, at] of left) {
+        if (updated.get(key) <= at && !(state.seen[key] >= updated.get(key))) {
+          state.seen[key] = updated.get(key);
+        }
+      }
+      left.clear();
       readState.save(state);
     }
     render();
@@ -1799,7 +1825,20 @@ function watchResponsiveTables() {
     if (added.length) fitTables(added);
   }
 
-  return { refresh: apply, onDomChange: apply, dispose: stop };
+  // Canvas changes the chat for every word a reply streams in, so the page is
+  // only searched again when a table may have come or gone.
+  const tableNode = (node) =>
+    node.nodeType === Node.ELEMENT_NODE && (node.matches('table') || !!node.querySelector('table'));
+  const touchesTables = (records) =>
+    records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(tableNode));
+
+  return {
+    refresh: apply,
+    onDomChange: (records) => {
+      if (!records || touchesTables(records)) apply();
+    },
+    dispose: stop,
+  };
 }
 
 // Installable app.
@@ -2093,6 +2132,10 @@ ${UPDATE_NOTICE} { display: none; }`;
 // the browser's toolbars, hiding the message box under them; 100dvh is the
 // space you see. Touch screens can't hover, so controls Canvas only shows on
 // hover show all the time there.
+//
+// The phone rules follow Canvas's md breakpoint, 48rem in the browser's own
+// font size, as media queries take it, so they match its layout at any font
+// size.
 const MODAL_FRAME = '[role="dialog"][aria-modal="true"].fixed.inset-0 > .fixed.inset-0 + .relative';
 const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
 const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
@@ -2104,7 +2147,7 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
   [class*="hover:opacity-100"] { opacity: 1; }
   [class*="group-hover"][class*=":visible"] { visibility: visible; }
 }
-@media (max-width: 767px) {
+@media not all and (min-width: 48rem) {
   ${MODAL_FRAME} {
     box-sizing: border-box; max-width: 100vw; max-height: 100dvh;
     overflow-y: auto; padding: 0.75rem;
@@ -2200,13 +2243,8 @@ const DANGER_CLASS = 'bg-feedback-error text-contrast-foreground hover:bg-feedba
 // The keys that go to the other button.
 const MOVE_KEYS = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
-function button(testid, text, look, onClick) {
-  const element = el('button', `${BUTTON_CLASS} ${look}`, text);
-  element.type = 'button';
-  element.dataset.testid = testid;
-  element.addEventListener('click', onClick);
-  return element;
-}
+// The open dialog's close().
+let closeOpen = null;
 
 // Asks the question, with a button to confirm, which has focus, and one to
 // cancel. Cancelling is also Esc or a click outside it. Without confirm, it
@@ -2218,12 +2256,13 @@ function button(testid, text, look, onClick) {
 // to where it was as it closes. There's one at a time. It's aria-modal, so
 // Extras' own shortcuts leave keys to it, as they do Canvas's dialogs.
 function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
-  document.getElementById(DIALOG_ID)?.remove();
+  closeOpen?.();
   const before = document.activeElement;
   let open = true;
   const close = () => {
     if (!open) return;
     open = false;
+    if (closeOpen === close) closeOpen = null;
     window.removeEventListener('keydown', onKeyDown, true);
     const hadFocus = root.contains(document.activeElement);
     root.remove();
@@ -2239,9 +2278,12 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   titleElement.id = `${DIALOG_ID}-title`;
   const descriptionElement = el('span', DESCRIPTION_CLASS$1, description);
   descriptionElement.id = `${DIALOG_ID}-description`;
-  const cancelButton = button('extras-dialog-cancel', cancel, SECONDARY_CLASS, () => answer(false));
+  const cancelButton = button('extras-dialog-cancel', `${BUTTON_CLASS} ${SECONDARY_CLASS}`, cancel, () =>
+    answer(false),
+  );
   const confirmButton =
-    confirm && button('extras-dialog-confirm', confirm, DANGER_CLASS, () => answer(true));
+    confirm &&
+    button('extras-dialog-confirm', `${BUTTON_CLASS} ${DANGER_CLASS}`, confirm, () => answer(true));
   const backdrop = el('div', BACKDROP_CLASS);
   backdrop.addEventListener('click', () => answer(false));
   const root = el(
@@ -2282,6 +2324,7 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   window.addEventListener('keydown', onKeyDown, true);
   document.body.append(root);
   (confirmButton || cancelButton).focus();
+  closeOpen = close;
   return close;
 }
 
@@ -2404,16 +2447,21 @@ function keyboardShortcuts(host) {
   // The next sidebar conversation after the open one, round to the top, that
   // waits for your confirmation, by the Agent Server's search, or else one
   // Unread markers marks.
+  // One search at a time, as each press asks the Agent Server.
+  let searching = false;
   async function openNeedingYou() {
+    if (searching) return;
     const conversations = sidebarConversations();
     const index = conversations.findIndex(({ key }) => key === openConversationId());
     const after = [...conversations.slice(index + 1), ...conversations.slice(0, index + 1)].filter(
       ({ key }) => key !== openConversationId(),
     );
     if (!after.length) return;
+    searching = true;
     const page = await host.agentServer
       .request({ path: '/api/conversations/search?status=waiting_for_confirmation&limit=100' })
-      .catch(() => null);
+      .catch(() => null)
+      .finally(() => (searching = false));
     const waiting = new Set((page?.items ?? []).map(({ id }) => conversationKey(id)));
     const next =
       after.find(({ key }) => waiting.has(key)) ??
@@ -2460,7 +2508,8 @@ function keyboardShortcuts(host) {
   function actionFor(event, inField) {
     if (event.ctrlKey || event.metaKey) return null;
     if (event.altKey) {
-      if (event.shiftKey) return event.key === 'ArrowDown' ? openNeedingYou : null;
+      // Not again as the key repeats, held down.
+      if (event.shiftKey) return event.key === 'ArrowDown' && !event.repeat ? openNeedingYou : null;
       if (event.key === 'ArrowUp') return () => openNeighbour(-1);
       if (event.key === 'ArrowDown') return () => openNeighbour(1);
       if (event.code === 'KeyN' && !inField) return () => host.navigate('/conversations');
@@ -2486,7 +2535,10 @@ function keyboardShortcuts(host) {
       return;
     }
     if (!settings.keyboardShortcuts || event.defaultPrevented || event.isComposing) return;
-    const action = actionFor(event, typing(event.target));
+    const inField = typing(event.target);
+    // Other fields keep their keys, e.g. Alt+↓ opening a list.
+    if (inField && !event.target.closest(COMPOSER)) return;
+    const action = actionFor(event, inField);
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
     // A shortcut that fails, as it throws or rejects, says so in the console.
@@ -2617,7 +2669,7 @@ function buildSwitch(item, onChange) {
 // Buttons to try a switch's feature, shown under it while it's on.
 const TRY_IT = {
   notifications: ['extras-test-notification', 'Send a test notification', testNotification],
-  notificationSounds: ['extras-play-chime', 'Play chime', playChime],
+  notificationSounds: ['extras-play-chime', 'Play chime', tryChime],
 };
 
 // Whether a setting that checks the Agent Server for changes is on: those
@@ -2748,8 +2800,8 @@ function watchCustomizeMenu(host) {
 
 // The settings page: Customize's menu, as Canvas draws it on its own pages,
 // beside the switches under their groups. Its reset button passes no
-// settings, putting every switch back, and offers to undo that. Settings
-// changed in another tab redraw the switches.
+// settings, putting every switch back. Settings changed in another tab
+// redraw the switches.
 function settingsPage(host, onChange) {
   let list = null;
   let showShortcutsButton = null;
@@ -2758,19 +2810,12 @@ function settingsPage(host, onChange) {
   // Customize's menu, and the other apps' pages it lists after Extras.
   let menu = null;
   let otherApps = '';
-  // The settings before Reset, until you undo it or change one.
-  let beforeReset = null;
-  const change = (next) => {
-    beforeReset = null;
-    onChange(next);
-  };
-
   // Redraws the page, keeping focus where it was, e.g. on a switch another
-  // tab turned, or moving it to focusTo, as Reset and Undo hand it over.
-  function render(focusTo) {
+  // tab turned.
+  function render() {
     if (!list) return;
     const active = document.activeElement;
-    const focused = list.contains(active) && (focusTo ?? active.dataset.testid);
+    const focused = list.contains(active) && active.dataset.testid;
     // It spans both columns of its group's grid.
     showShortcutsButton = textButton(
       'extras-show-shortcuts',
@@ -2784,7 +2829,7 @@ function settingsPage(host, onChange) {
       pageSection(
         group,
         ...SWITCHES.filter((item) => item.group === group).map((item) => {
-          const block = (item.options ? buildChoice : buildSwitch)(item, change);
+          const block = (item.options ? buildChoice : buildSwitch)(item, onChange);
           if (item.key === 'checkInterval') checkIntervalChoice = block;
           if (TRY_IT[item.key]) {
             const [testid, text, action] = TRY_IT[item.key];
@@ -2804,25 +2849,11 @@ function settingsPage(host, onChange) {
       ),
     );
     const resetButton = textButton('extras-reset-settings', 'Reset settings', () => {
-      const before = settings;
-      change(null);
-      beforeReset = before;
-      render('extras-undo-reset');
+      onChange(null);
+      render();
     });
-    const reset = el('div', 'flex flex-wrap items-center gap-3', resetButton);
-    if (beforeReset) {
-      const status = el('span', 'text-sm text-tertiary-light', 'Every setting is back to its default.');
-      status.setAttribute('role', 'status');
-      reset.append(
-        status,
-        textButton('extras-undo-reset', 'Undo', () => {
-          change(beforeReset);
-          render('extras-reset-settings');
-        }),
-      );
-    }
     checkIntervalChoice.hidden = !checking();
-    list.replaceChildren(...groups, reset);
+    list.replaceChildren(...groups, resetButton);
     // A control that's gone leaves focus on Reset.
     if (!focused) return;
     (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });

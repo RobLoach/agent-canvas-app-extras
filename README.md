@@ -4,7 +4,7 @@ An [OpenHands](https://www.openhands.dev/) Agent Canvas app that adds a few UI t
 
 ## Features
 
-Every feature starts off, with **Check for changes every** at 10 seconds and **Font size** at Default. The settings page lists them under a heading for each group, laid out as Canvas's own settings pages are. A setting that does nothing without another is hidden until you turn that one on, and **Reset settings** offers to **Undo**.
+Every feature starts off, with **Check for changes every** at 10 seconds and **Font size** at Default. The settings page lists them under a heading for each group, laid out as Canvas's own settings pages are. A setting that does nothing without another is hidden until you turn that one on, and **Reset settings** turns everything back to its default.
 
 ### Chat
 
@@ -31,7 +31,7 @@ Every feature starts off, with **Check for changes every** at 10 seconds and **F
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> | Approves the agent's pending action, in Canvas. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | Rejects the agent's pending action, in Canvas. |
 
-On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> and <kbd>Alt</kbd>+<kbd>Delete</kbd> work from the message box too. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest.
+On a Mac, <kbd>Alt</kbd> is <kbd>⌥</kbd>. <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> and <kbd>Alt</kbd>+<kbd>Delete</kbd> work from the message box too, but not from other fields. Canvas's own <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> menu covers the rest.
 
 ### Sidebar
 

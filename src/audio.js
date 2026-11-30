@@ -20,8 +20,10 @@ export function closeAudio() {
 }
 
 // Two short falling tones, made on the fly so the app needs no sound file.
+// Until then the context is suspended, and tones started now would wait for
+// the next click to all play at once.
 export function playChime() {
-  if (unlockAudio()) return;
+  if (unlockAudio() || audio.state === 'suspended') return;
   const start = audio.currentTime;
   [880, 660].forEach((frequency, index) => {
     const at = start + index * 0.18;
@@ -34,4 +36,11 @@ export function playChime() {
     oscillator.start(at);
     oscillator.stop(at + 0.16);
   });
+}
+
+// Play chime, from a click, which resumes the context, though not at once.
+export async function tryChime() {
+  if (unlockAudio()) return;
+  await audio.resume?.();
+  playChime();
 }

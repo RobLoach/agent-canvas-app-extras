@@ -65,8 +65,11 @@ export function watchUnread(host, loadConversations, checks) {
   const updated = new Map();
   let sweptAt = -Infinity;
   let sweptTo = -Infinity;
-  // The conversation open when the markers were last drawn.
+  // The conversation open when the markers were last drawn, and the ones you
+  // left since the last check, with when: what they had then counts as read,
+  // though it may not have been fetched while you were there.
   let drawnOpen;
+  const left = new Map();
   // What you've read, as stored, loaded again when another window changes it.
   let state = null;
   let active = false;
@@ -77,6 +80,7 @@ export function watchUnread(host, loadConversations, checks) {
 
   function render() {
     const open = openKey();
+    if (drawnOpen && drawnOpen !== open) left.set(drawnOpen, Date.now());
     drawnOpen = open;
     if (state && open && updated.has(open) && !(state.seen[open] >= updated.get(open))) {
       state.seen[open] = updated.get(open);
@@ -128,7 +132,7 @@ export function watchUnread(host, loadConversations, checks) {
     // The open conversation is always asked about, so what you saw of it is
     // up to date when you leave it.
     const open = openConversationId();
-    const keys = [...cards].filter((key) => !updated.has(key) || key === open);
+    const keys = [...cards].filter((key) => !updated.has(key) || key === open || left.has(key));
     const startedAt = Date.now();
     // Asking for every card counts as a sweep.
     const all = keys.length === cards.size;
@@ -137,9 +141,11 @@ export function watchUnread(host, loadConversations, checks) {
     try {
       if (keys.length) {
         const infos = await loadConversations(keys);
+        // One the Agent Server has no time for, e.g. just deleted, is known,
+        // and never unread, so it isn't asked about again until the sweep.
         infos.forEach((info, index) => {
           const at = Date.parse(info?.updated_at);
-          if (!Number.isNaN(at)) updated.set(keys[index], at);
+          updated.set(keys[index], Number.isNaN(at) ? -Infinity : at);
         });
       }
       if (sweepDue) await sweep();
@@ -157,6 +163,15 @@ export function watchUnread(host, loadConversations, checks) {
     state ??= readState.load();
     if (!state && updated.size) {
       state = { since: Math.max(...updated.values()), seen: {} };
+      readState.save(state);
+    }
+    if (state && left.size) {
+      for (const [key, at] of left) {
+        if (updated.get(key) <= at && !(state.seen[key] >= updated.get(key))) {
+          state.seen[key] = updated.get(key);
+        }
+      }
+      left.clear();
       readState.save(state);
     }
     render();

@@ -160,5 +160,18 @@ export function watchResponsiveTables() {
     if (added.length) fitTables(added);
   }
 
-  return { refresh: apply, onDomChange: apply, dispose: stop };
+  // Canvas changes the chat for every word a reply streams in, so the page is
+  // only searched again when a table may have come or gone.
+  const tableNode = (node) =>
+    node.nodeType === Node.ELEMENT_NODE && (node.matches('table') || !!node.querySelector('table'));
+  const touchesTables = (records) =>
+    records.some(({ addedNodes, removedNodes }) => [...addedNodes, ...removedNodes].some(tableNode));
+
+  return {
+    refresh: apply,
+    onDomChange: (records) => {
+      if (!records || touchesTables(records)) apply();
+    },
+    dispose: stop,
+  };
 }

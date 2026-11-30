@@ -117,19 +117,15 @@ test('keeps focus on a switch when another tab changes the settings', async (t) 
   assert.equal(page.document.activeElement, switchFor(page, 'tabStatus'));
 });
 
-test('moves focus between Reset settings and Undo', async (t) => {
+test('keeps focus on Reset settings once it resets', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true } });
   await openSettings(page);
-  const button = (id) => page.document.querySelector(`[data-testid="extras-${id}"]`);
+  const button = () => page.document.querySelector('[data-testid="extras-reset-settings"]');
 
-  button('reset-settings').focus();
-  button('reset-settings').click();
+  button().focus();
+  button().click();
   await flush();
-  assert.equal(page.document.activeElement, button('undo-reset'));
-
-  button('undo-reset').click();
-  await flush();
-  assert.equal(page.document.activeElement, button('reset-settings'));
+  assert.equal(page.document.activeElement, button());
 });
 
 test('saves and applies a switch', async (t) => {
@@ -335,20 +331,14 @@ test("keeps each switch's hidden checkbox inside its label, so focusing it doesn
   }
 });
 
-test('offers to undo Reset settings', async (t) => {
+test('Reset settings puts every setting back, with no Undo', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true, fontSize: 'large' } });
   await openSettings(page);
   page.document.querySelector('[data-testid="extras-reset-settings"]').click();
   await flush();
-  assert.equal(stored(page), null);
-  assert.match(page.document.querySelector('[role="status"]').textContent, /back to its default/);
 
-  page.document.querySelector('[data-testid="extras-undo-reset"]').click();
-  await flush();
-  assert.deepEqual(
-    [stored(page).wideChat, stored(page).fontSize, switchFor(page, 'wideChat').checked],
-    [true, 'large', true],
-  );
+  assert.equal(stored(page), null);
+  assert.equal(switchFor(page, 'wideChat').checked, false);
   assert.equal(page.document.querySelector('[data-testid="extras-undo-reset"]'), null);
 });
 
@@ -451,6 +441,20 @@ test('plays the chime from Play chime', async (t) => {
   await openSettings(page);
 
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  await flush();
+  assert.deepEqual(page.tones, [880, 660]);
+});
+
+test('plays the chime from Play chime once the browser lets sound resume', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
+  // Suspended, as before any click, until the click resumes it.
+  const { prototype } = page.window.AudioContext;
+  Object.defineProperty(prototype, 'state', { get() { return this.running ? 'running' : 'suspended'; } });
+  prototype.resume = async function () { this.running = true; };
+  await openSettings(page);
+
+  page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  await flush();
   assert.deepEqual(page.tones, [880, 660]);
 });
 

@@ -325,6 +325,27 @@ test('leaves keys typed into a field, and ones Canvas handled, alone', async (t)
   assert.equal(help(page), null);
 });
 
+test("leaves Alt keys to fields other than the message box, e.g. a select's Alt+↓", async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: `${BODY}<select><option>Default</option></select>`,
+    settings: ON,
+  });
+  for (const field of ['select', 'textarea']) {
+    const target = page.document.querySelector(field);
+    for (const key of ['ArrowDown', 'ArrowUp', 'Delete']) {
+      assert.equal(press(page, key, { altKey: true }, target).defaultPrevented, false, `${field} ${key}`);
+    }
+  }
+  await flush();
+  assert.deepEqual(host.navigations, []);
+  assert.equal(dialog(page), null);
+
+  // The message box still moves on.
+  press(page, 'ArrowDown', { altKey: true }, page.document.querySelector('[data-testid="chat-input"]'));
+  assert.equal(host.navigations.length, 1);
+});
+
 test('closes the list when switched off', async (t) => {
   const { page } = await start(t, { body: BODY, settings: ON });
   press(page, '?');
@@ -384,6 +405,31 @@ test('Alt+Shift+↓ opens the next conversation that needs you, from the message
   assert.ok(!host.requests.some((path) => path.includes('?ids=')), 'no batch load');
 });
 
+test('Alt+Shift+↓ searches once while held, and once at a time', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+    statuses: { [A]: 'idle', [B]: 'waiting_for_confirmation' },
+  });
+  const searches = () => host.requests.filter((path) => path.includes('/search')).length;
+  // Held down, the key repeats.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  for (let repeat = 0; repeat < 5; repeat++) {
+    press(page, 'ArrowDown', { altKey: true, shiftKey: true, repeat: true });
+  }
+  // Pressed again before the first search answers.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  await flush();
+  assert.equal(searches(), 1);
+  assert.equal(host.navigations.length, 1);
+
+  // Once it's answered, another press searches again.
+  press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+  await flush();
+  assert.equal(searches(), 2);
+});
+
 test('Alt+Shift+↓ wraps round to the top for one that needs you', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${B}`,
@@ -422,4 +468,26 @@ test("lists Canvas's own approve and reject shortcuts", async (t) => {
 
   assert.match(help(page).textContent, /Approve the agent's pending action/);
   assert.match(help(page).textContent, /Reject the agent's pending action/);
+});
+
+test('a dialog that replaces another takes its keys over', async (t) => {
+  const { page, host } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+  // The first delete hangs, then fails while you're asked again.
+  let fail;
+  const request = host.agentServer.request;
+  host.agentServer.request = (options) =>
+    options.method === 'DELETE'
+      ? new Promise((resolve, reject) => (fail = () => reject(new Error('Not Found'))))
+      : request(options);
+  noConfirm(page);
+  press(page, 'Delete', { altKey: true });
+  yes(page).click();
+  press(page, 'Delete', { altKey: true });
+  fail();
+  await flush();
+  assert.match(dialog(page).textContent, /Couldn't delete/);
+
+  // Esc closes the dialog on screen, rather than the one it replaced.
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(dialog(page), null);
 });

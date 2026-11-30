@@ -193,7 +193,7 @@ describe('Mobile fixes', () => {
     assert.ok(!styled(page, 'command-menu'), "Canvas's command menu has its own layout");
     assert.match(
       page.document.getElementById('openhands-extras-mobile-fixes').textContent,
-      /@media \(max-width: 767px\)/,
+      /@media not all and \(min-width: 48rem\)/,
     );
     assert.match(
       page.document.getElementById('openhands-extras-mobile-fixes').textContent,

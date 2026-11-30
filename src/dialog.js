@@ -2,7 +2,7 @@
 // Alt+Delete to ask, in place of the browser's own confirm().
 // Also in openhands-app-voice; keep the two in step.
 
-import { el, FOCUS_RING, OWN_ATTR } from './dom.js';
+import { button, el, FOCUS_RING, OWN_ATTR } from './dom.js';
 
 const DIALOG_ID = 'openhands-extras-dialog';
 
@@ -23,13 +23,8 @@ const DANGER_CLASS = 'bg-feedback-error text-contrast-foreground hover:bg-feedba
 // The keys that go to the other button.
 const MOVE_KEYS = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
-function button(testid, text, look, onClick) {
-  const element = el('button', `${BUTTON_CLASS} ${look}`, text);
-  element.type = 'button';
-  element.dataset.testid = testid;
-  element.addEventListener('click', onClick);
-  return element;
-}
+// The open dialog's close().
+let closeOpen = null;
 
 // Asks the question, with a button to confirm, which has focus, and one to
 // cancel. Cancelling is also Esc or a click outside it. Without confirm, it
@@ -41,12 +36,13 @@ function button(testid, text, look, onClick) {
 // to where it was as it closes. There's one at a time. It's aria-modal, so
 // Extras' own shortcuts leave keys to it, as they do Canvas's dialogs.
 export function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
-  document.getElementById(DIALOG_ID)?.remove();
+  closeOpen?.();
   const before = document.activeElement;
   let open = true;
   const close = () => {
     if (!open) return;
     open = false;
+    if (closeOpen === close) closeOpen = null;
     window.removeEventListener('keydown', onKeyDown, true);
     const hadFocus = root.contains(document.activeElement);
     root.remove();
@@ -62,9 +58,12 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
   titleElement.id = `${DIALOG_ID}-title`;
   const descriptionElement = el('span', DESCRIPTION_CLASS, description);
   descriptionElement.id = `${DIALOG_ID}-description`;
-  const cancelButton = button('extras-dialog-cancel', cancel, SECONDARY_CLASS, () => answer(false));
+  const cancelButton = button('extras-dialog-cancel', `${BUTTON_CLASS} ${SECONDARY_CLASS}`, cancel, () =>
+    answer(false),
+  );
   const confirmButton =
-    confirm && button('extras-dialog-confirm', confirm, DANGER_CLASS, () => answer(true));
+    confirm &&
+    button('extras-dialog-confirm', `${BUTTON_CLASS} ${DANGER_CLASS}`, confirm, () => answer(true));
   const backdrop = el('div', BACKDROP_CLASS);
   backdrop.addEventListener('click', () => answer(false));
   const root = el(
@@ -105,5 +104,6 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
   window.addEventListener('keydown', onKeyDown, true);
   document.body.append(root);
   (confirmButton || cancelButton).focus();
+  closeOpen = close;
   return close;
 }

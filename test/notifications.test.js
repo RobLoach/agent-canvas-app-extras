@@ -123,6 +123,16 @@ test('strips Markdown from the final reply and cuts it on a word', async (t) => 
   assert.ok(Array.from(body).length <= 201, body);
 });
 
+test("doesn't queue a chime while the browser still holds sound back", async (t) => {
+  const { page, host } = await watchRun(t, { notificationSounds: true });
+  // As before any click or key press since the page loaded.
+  Object.defineProperty(page.window.AudioContext.prototype, 'state', { get: () => 'suspended' });
+  page.hidden = true;
+  await finish(page, host, A, 'waiting_for_confirmation');
+
+  assert.deepEqual(page.tones, []);
+});
+
 test('chimes when a run needs confirmation while you are away', async (t) => {
   const { page, host } = await watchRun(t, { notificationSounds: true });
   page.hidden = true;
@@ -401,4 +411,21 @@ test("still chimes for the open conversation when Canvas's settings fail to load
   page.hidden = true;
   await finish(page, host, A, 'waiting_for_confirmation');
   assert.deepEqual(page.tones, [880, 660]);
+});
+
+test('keeps only the newest 50 runs that ended while you were away', async (t) => {
+  const old = Array.from({ length: 60 }, (_, index) => index.toString(16).padStart(32, '0'));
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    settings: { tabStatus: true },
+    statuses: { [A]: 'running', ...Object.fromEntries(old.map((id) => [id, 'finished'])) },
+    before: (page) => page.window.localStorage.setItem(UNSEEN, JSON.stringify(old)),
+  });
+  page.hidden = true;
+  await finish(page, host);
+
+  const kept = JSON.parse(unseen(page));
+  assert.equal(kept.length, 50);
+  assert.equal(kept.at(-1), A);
+  assert.ok(!kept.includes(old[0]));
 });

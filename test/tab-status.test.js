@@ -155,6 +155,17 @@ test('counts runs still going in conversations you navigated away from', async (
   assert.equal(page.document.title, '✅ My chat');
 });
 
+test("drops the badge as soon as you open another page, before the next check", async (t) => {
+  const { page } = await openA(t, { statuses: { [A]: 'running', [B]: 'idle' } });
+  assert.equal(page.document.title, '⏳ My chat');
+
+  // Canvas retitles the tab for B, well within the gap between checks.
+  page.navigate(`/conversations/${B}`);
+  setTitle(page, 'Other chat');
+  await flush();
+  assert.equal(page.document.title, 'Other chat');
+});
+
 test("replaces Canvas's own status emoji instead of adding a second", async (t) => {
   const { page, host } = await openA(t, {
     title: '🟢 My chat | OpenHands',
