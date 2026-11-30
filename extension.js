@@ -2117,6 +2117,10 @@ ${UPDATE_NOTICE} { display: none; }`;
 // the browser's toolbars, hiding the message box under them; 100dvh is the
 // space you see. Touch screens can't hover, so controls Canvas only shows on
 // hover show all the time there.
+//
+// The phone rules follow Canvas's md breakpoint, 48rem in the browser's own
+// font size, as media queries take it, so they match its layout at any font
+// size.
 const MODAL_FRAME = '[role="dialog"][aria-modal="true"].fixed.inset-0 > .fixed.inset-0 + .relative';
 const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
 const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
@@ -2128,7 +2132,7 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
   [class*="hover:opacity-100"] { opacity: 1; }
   [class*="group-hover"][class*=":visible"] { visibility: visible; }
 }
-@media (max-width: 767px) {
+@media not all and (min-width: 48rem) {
   ${MODAL_FRAME} {
     box-sizing: border-box; max-width: 100vw; max-height: 100dvh;
     overflow-y: auto; padding: 0.75rem;
