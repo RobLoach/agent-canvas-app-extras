@@ -61,6 +61,26 @@ test('clears a conversation once you open it, and keeps it read as you watch', a
   assert.deepEqual(unread(page), []);
 });
 
+test('keeps a reply you saw read when you leave before the next check, but not a later one', async (t) => {
+  const { page, host } = await open(t, { path: `/conversations/${dashed(A)}` });
+  // The agent replies while you're there, and you move on within the gap.
+  host.updated[A] = new Date(Date.now() - 1000).toISOString();
+  page.navigate(`/conversations/${dashed(B)}`);
+  page.mutate();
+  await page.check();
+  await page.wait(60_000);
+  assert.deepEqual(unread(page), []);
+
+  // A reply after you left is new.
+  page.navigate('/apps');
+  page.mutate();
+  await flush();
+  host.updated[B] = new Date(Date.now() + 1000).toISOString();
+  await page.check();
+  await page.wait(60_000);
+  assert.deepEqual(unread(page), ['Beta']);
+});
+
 test('marks the open conversation when it changes while you are away', async (t) => {
   const { page, host } = await open(t, { path: `/conversations/${dashed(A)}` });
   // In another app, with Canvas still on screen.
