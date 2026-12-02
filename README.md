@@ -26,7 +26,7 @@ Every feature starts off, with **Check for changes every** at 10 seconds and **F
 | <kbd>Alt</kbd>+<kbd>↓</kbd> | Opens the next conversation in the sidebar. |
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Opens the next conversation waiting for your confirmation, or else the next unread one. |
 | <kbd>Alt</kbd>+<kbd>N</kbd> | Starts a new chat. |
-| <kbd>Alt</kbd>+<kbd>Delete</kbd> | Deletes the open conversation, once you say Yes in a dialog like Canvas's own. On a Mac, <kbd>⌥</kbd>+<kbd>⌫</kbd> works too, outside the message box. |
+| <kbd>Alt</kbd>+<kbd>Delete</kbd> | Deletes the open conversation, once you say Yes in a dialog like Canvas's own, then opens the next one. On a Mac, <kbd>⌥</kbd>+<kbd>⌫</kbd> works too, outside the message box. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> | Opens Canvas's command menu, e.g. to toggle the sidebar. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd> | Approves the agent's pending action, in Canvas. |
 | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>Backspace</kbd> | Rejects the agent's pending action, in Canvas. |

@@ -114,7 +114,7 @@ test('Alt+Delete asks in a dialog like Canvas\'s, with focus on Yes', async (t) 
   assert.deepEqual(host.requests, []);
 });
 
-test('Alt+Delete deletes the open conversation on Yes, and starts a new chat', async (t) => {
+test('Alt+Delete deletes the open conversation on Yes, and opens the next one', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${A}`,
     body: BODY,
@@ -126,6 +126,34 @@ test('Alt+Delete deletes the open conversation on Yes, and starts a new chat', a
   await flush();
 
   assert.equal(dialog(page), null);
+  assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
+  assert.deepEqual(host.navigations, [`/conversations/${B}?backend=local`]);
+});
+
+test('Alt+Delete opens the one before when the last is deleted', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${B}`,
+    body: BODY,
+    settings: ON,
+  });
+  press(page, 'Delete', { altKey: true });
+  yes(page).click();
+  await flush();
+
+  assert.deepEqual(host.requests, [`/api/conversations/${B}`]);
+  assert.deepEqual(host.navigations, [`/conversations/${A}?backend=local`]);
+});
+
+test('Alt+Delete starts a new chat when the only one is deleted', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: card(A),
+    settings: ON,
+  });
+  press(page, 'Delete', { altKey: true });
+  yes(page).click();
+  await flush();
+
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
   assert.deepEqual(host.navigations, ['/conversations']);
 });
@@ -208,7 +236,7 @@ test('Alt+Delete deletes on Enter, as Yes has focus', async (t) => {
   await flush();
 
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
-  assert.deepEqual(host.navigations, ['/conversations']);
+  assert.deepEqual(host.navigations, [`/conversations/${B}?backend=local`]);
 });
 
 test('the dialog goes when Keyboard shortcuts is switched off', async (t) => {
@@ -302,7 +330,7 @@ test('Alt+Delete works from the message box too', async (t) => {
   yes(page).click();
   await flush();
   assert.deepEqual(host.requests, [`/api/conversations/${A}`]);
-  assert.deepEqual(host.navigations, ['/conversations']);
+  assert.deepEqual(host.navigations, [`/conversations/${B}?backend=local`]);
 });
 
 test('Alt+Delete does nothing without an open conversation', async (t) => {

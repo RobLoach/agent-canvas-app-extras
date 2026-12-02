@@ -149,7 +149,9 @@ export function keyboardShortcuts(host) {
   }
 
   // Asks, as Canvas does, before deleting the open conversation, then
-  // deletes it and starts a new chat, or says, the same way, it couldn't.
+  // deletes it and opens the next one in the sidebar, or the one before when
+  // it was last, or starts a new chat when it was the only one; or says, the
+  // same way, it couldn't.
   function deleteConversation() {
     const id = openConversationId();
     closeDialog = confirmDialog({
@@ -167,6 +169,9 @@ export function keyboardShortcuts(host) {
   }
 
   async function deleteChat(id) {
+    const conversations = sidebarConversations();
+    const index = conversations.findIndex(({ key }) => key === id);
+    const next = index === -1 ? null : (conversations[index + 1] ?? conversations[index - 1]);
     try {
       await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
     } catch {
@@ -178,7 +183,8 @@ export function keyboardShortcuts(host) {
       });
       return;
     }
-    host.navigate('/conversations');
+    if (next) open(next.url);
+    else host.navigate('/conversations');
   }
 
   // Alt+↑, Alt+↓, Alt+Shift+↓ and Alt+Delete work in the message box too, so
