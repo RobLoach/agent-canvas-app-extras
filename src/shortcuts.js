@@ -16,6 +16,10 @@ import { settings } from './settings.js';
 const HELP_ID = 'openhands-extras-shortcuts';
 export const COMPOSER = '[data-testid="chat-input"]';
 export const CANVAS_DIALOG = '[aria-modal="true"]';
+// The open conversation's title, at the top of the chat, which Canvas lets
+// you rename on a double-click.
+const TITLE = '[data-testid="conversation-name-title"]';
+const TITLE_INPUT = '[data-testid="conversation-name-input"]';
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(
@@ -43,6 +47,7 @@ function shortcutList() {
     [`${alt} ⇧ ↓`, 'Open the next conversation that needs you or is unread'],
     [`${alt} N`, 'Start a new chat'],
     [`${alt} ${isApple() ? '⌫' : 'Delete'}`, 'Delete the open conversation'],
+    ['F2', 'Rename the open conversation'],
     [`${mod} K`, "Open Canvas's command menu, e.g. to toggle the sidebar"],
     [`${mod} Enter`, "Approve the agent's pending action, in Canvas"],
     [`${mod} ⇧ ${isApple() ? '⌫' : 'Backspace'}`, "Reject the agent's pending action, in Canvas"],
@@ -187,7 +192,18 @@ export function keyboardShortcuts(host) {
     else host.navigate('/conversations');
   }
 
-  // Alt+↑, Alt+↓, Alt+Shift+↓ and Alt+Delete work in the message box too, so
+  // Opens Canvas's own renaming of the open conversation's title, as a
+  // double-click does, with the title selected to type over. Enter saves it.
+  function renameConversation() {
+    document.querySelector(TITLE).dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true }));
+    window.requestAnimationFrame(() => {
+      const input = document.querySelector(TITLE_INPUT);
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  // Alt+↑, Alt+↓, Alt+Shift+↓, Alt+Delete and F2 work in the message box too, so
   // you can move on from a conversation as you write; the others type text
   // there.
   function actionFor(event, inField) {
@@ -203,6 +219,7 @@ export function keyboardShortcuts(host) {
       if (del && openConversationId()) return deleteConversation;
       return null;
     }
+    if (event.key === 'F2' && !event.shiftKey && document.querySelector(TITLE)) return renameConversation;
     if (inField) return null;
     if (event.key === '?') return openHelp;
     if (event.key === '/' && document.querySelector(COMPOSER)) return focusComposer;

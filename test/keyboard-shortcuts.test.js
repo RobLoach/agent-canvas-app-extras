@@ -519,3 +519,67 @@ test('a dialog that replaces another takes its keys over', async (t) => {
   press(page, 'Escape', {}, page.document.activeElement);
   assert.equal(dialog(page), null);
 });
+
+// Canvas's title at the top of the chat, which a double-click turns into a
+// field to rename it in.
+function addTitle(page) {
+  const title = page.document.createElement('div');
+  title.dataset.testid = 'conversation-name-title';
+  title.textContent = 'Old name';
+  title.addEventListener('dblclick', () => {
+    const input = page.document.createElement('input');
+    input.dataset.testid = 'conversation-name-input';
+    input.value = title.textContent;
+    title.replaceWith(input);
+  });
+  page.document.body.prepend(title);
+}
+const titleInput = (page) => page.document.querySelector('[data-testid="conversation-name-input"]');
+
+test('F2 renames the open conversation, with its title selected', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  addTitle(page);
+  assert.ok(press(page, 'F2').defaultPrevented);
+  await flush();
+
+  const input = titleInput(page);
+  assert.equal(page.document.activeElement, input);
+  assert.equal(input.selectionStart, 0);
+  assert.equal(input.selectionEnd, 'Old name'.length);
+  assert.deepEqual(host.requests, []);
+});
+
+test('F2 works from the message box too', async (t) => {
+  const { page } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  addTitle(page);
+  const composer = page.document.querySelector('[data-testid="chat-input"]');
+  assert.ok(press(page, 'F2', {}, composer).defaultPrevented);
+  await flush();
+  assert.equal(page.document.activeElement, titleInput(page));
+});
+
+test('F2 does nothing without a title, in other fields or while off', async (t) => {
+  const { page } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  assert.equal(press(page, 'F2').defaultPrevented, false);
+
+  addTitle(page);
+  const textarea = page.document.querySelector('textarea');
+  assert.equal(press(page, 'F2', {}, textarea).defaultPrevented, false);
+
+  await page.changeSettings({});
+  assert.equal(press(page, 'F2').defaultPrevented, false);
+  await flush();
+  assert.equal(titleInput(page), null);
+});
