@@ -221,6 +221,89 @@ test("Extras' shortcuts don't run while the dialog is open", async (t) => {
   }
 });
 
+test('Shift+Tab goes back round the buttons, and Alt+← is left to the browser', async (t) => {
+  const { page } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+  noConfirm(page);
+  press(page, 'Delete', { altKey: true });
+
+  // From the dialog itself, Tab goes to the first button and Shift+Tab to the last.
+  dialog(page).focus();
+  assert.ok(press(page, 'Tab', {}, dialog(page)).defaultPrevented);
+  assert.equal(page.document.activeElement, no(page));
+  dialog(page).focus();
+  assert.ok(press(page, 'Tab', { shiftKey: true }, dialog(page)).defaultPrevented);
+  assert.equal(page.document.activeElement, yes(page));
+  assert.ok(press(page, 'Tab', { shiftKey: true }, yes(page)).defaultPrevented);
+  assert.equal(page.document.activeElement, no(page));
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    assert.ok(!press(page, 'ArrowLeft', { [modifier]: true }, no(page)).defaultPrevented, modifier);
+    assert.equal(page.document.activeElement, no(page), modifier);
+  }
+  assert.ok(dialog(page));
+});
+
+test('the page behind the dialog is inert while it is open', async (t) => {
+  const { page, host } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+  noConfirm(page);
+  const already = page.document.createElement('div');
+  already.setAttribute('inert', '');
+  page.document.body.append(already);
+  const others = () => [...page.document.body.children].filter((element) => element !== dialog(page));
+  const before = others();
+
+  press(page, 'Delete', { altKey: true });
+  assert.ok(others().length > 1);
+  for (const element of others()) assert.ok(element.hasAttribute('inert'), element.outerHTML);
+  assert.ok(!dialog(page).hasAttribute('inert'));
+
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(dialog(page), null);
+  assert.deepEqual(
+    before.map((element) => element.hasAttribute('inert')),
+    before.map((element) => element === already),
+  );
+
+  // A dialog that replaces another leaves the page as the first found it.
+  let fail;
+  const request = host.agentServer.request;
+  host.agentServer.request = (options) =>
+    options.method === 'DELETE'
+      ? new Promise((resolve, reject) => (fail = () => reject(new Error('Not Found'))))
+      : request(options);
+  press(page, 'Delete', { altKey: true });
+  yes(page).click();
+  press(page, 'Delete', { altKey: true });
+  fail();
+  await flush();
+  assert.match(dialog(page).textContent, /Couldn't delete/);
+  for (const element of others()) assert.ok(element.hasAttribute('inert'), element.outerHTML);
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(dialog(page), null);
+  for (const element of page.document.body.children) {
+    assert.equal(element.hasAttribute('inert'), element === already, element.outerHTML);
+  }
+});
+
+test('the page behind the shortcuts list is inert while it is open', async (t) => {
+  const { page } = await start(t, { body: BODY, settings: ON });
+  const already = page.document.createElement('div');
+  already.setAttribute('inert', '');
+  page.document.body.append(already);
+  const others = () => [...page.document.body.children].filter((element) => element !== help(page));
+
+  press(page, '?');
+  assert.ok(others().length > 1);
+  for (const element of others()) assert.ok(element.hasAttribute('inert'), element.outerHTML);
+  assert.ok(!help(page).hasAttribute('inert'));
+
+  press(page, 'Escape', {}, page.document.activeElement);
+  assert.equal(help(page), null);
+  for (const element of page.document.body.children) {
+    assert.equal(element.hasAttribute('inert'), element === already, element.outerHTML);
+  }
+});
+
 test('Alt+Delete deletes on Enter, as Yes has focus', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${A}`,

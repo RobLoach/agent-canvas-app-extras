@@ -20,8 +20,19 @@ const BUTTON_CLASS = `h-9 min-h-9 inline-flex w-fit cursor-pointer items-center 
 const SECONDARY_CLASS = 'border border-border bg-base-secondary text-contrast hover:bg-surface-raised';
 const DANGER_CLASS = 'bg-feedback-error text-contrast-foreground hover:bg-feedback-error/90';
 
-// The keys that go to the other button.
-const MOVE_KEYS = ['Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+// The keys that move between its buttons, back or forward, going round;
+// Tab goes back with Shift. With Alt, Ctrl or Meta they're the browser's,
+// e.g. Alt+← going back a page.
+const BACK = ['ArrowLeft', 'ArrowUp'];
+const FORWARD = ['ArrowRight', 'ArrowDown'];
+
+// Which way a key moves: -1 back, 1 forward, or 0 if it doesn't.
+function step(event) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return 0;
+  if (event.key === 'Tab') return event.shiftKey ? -1 : 1;
+  if (BACK.includes(event.key)) return -1;
+  return FORWARD.includes(event.key) ? 1 : 0;
+}
 
 // The open dialog's close().
 let closeOpen = null;
@@ -33,7 +44,8 @@ let closeOpen = null;
 // go round its buttons, and Enter and Space press the one with focus, as
 // the browser does. It calls onAnswer(true) or (false) once, and goes;
 // returns a close() that takes it away without an answer. Focus goes back
-// to where it was as it closes. There's one at a time. It's aria-modal, so
+// to where it was as it closes. The page behind it is inert while it's
+// open. There's one at a time. It's aria-modal, so
 // Extras' own shortcuts leave keys to it, as they do Canvas's dialogs.
 export function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
   closeOpen?.();
@@ -44,6 +56,7 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
     open = false;
     if (closeOpen === close) closeOpen = null;
     window.removeEventListener('keydown', onKeyDown, true);
+    for (const element of madeInert) element.removeAttribute('inert');
     const hadFocus = root.contains(document.activeElement);
     root.remove();
     if (hadFocus && before?.isConnected) before.focus?.();
@@ -64,6 +77,7 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
   const confirmButton =
     confirm &&
     button('extras-dialog-confirm', `${BUTTON_CLASS} ${DANGER_CLASS}`, confirm, () => answer(true));
+  const buttons = confirmButton ? [cancelButton, confirmButton] : [cancelButton];
   const backdrop = el('div', BACKDROP_CLASS);
   backdrop.addEventListener('click', () => answer(false));
   const root = el(
@@ -77,7 +91,7 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
         'div',
         BODY_CLASS,
         el('div', 'flex flex-col gap-2', titleElement, descriptionElement),
-        el('div', 'flex justify-end gap-2 w-full', cancelButton, ...(confirmButton ? [confirmButton] : [])),
+        el('div', 'flex justify-end gap-2 w-full', ...buttons),
       ),
     ),
   );
@@ -91,19 +105,24 @@ export function confirmDialog({ title, description, confirm, cancel, onAnswer })
 
   function onKeyDown(event) {
     event.stopImmediatePropagation();
+    const by = step(event);
     if (event.key === 'Escape') {
       event.preventDefault();
       answer(false);
-    } else if (MOVE_KEYS.includes(event.key)) {
+    } else if (by) {
       event.preventDefault();
-      const next =
-        confirmButton && document.activeElement === cancelButton ? confirmButton : cancelButton;
-      next.focus();
+      const at = buttons.indexOf(document.activeElement);
+      const to = at === -1 ? (by > 0 ? 0 : buttons.length - 1) : (at + by + buttons.length) % buttons.length;
+      buttons[to].focus();
     }
   }
   window.addEventListener('keydown', onKeyDown, true);
+  // Makes the rest of the page inert, leaving what already was for close()
+  // to leave as it was.
+  const madeInert = [...document.body.children].filter((element) => !element.hasAttribute('inert'));
+  for (const element of madeInert) element.setAttribute('inert', '');
   document.body.append(root);
-  (confirmButton || cancelButton).focus();
+  buttons.at(-1).focus();
   closeOpen = close;
   return close;
 }

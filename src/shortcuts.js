@@ -59,11 +59,15 @@ export function keyboardShortcuts(host) {
   let disposed = false;
   // Disposed, or switched off, while a request was out: it then does nothing.
   const stopped = () => disposed || !settings.keyboardShortcuts;
+  // What opening the list made inert, for closing it to undo.
+  let madeInert = [];
   const help = () => document.getElementById(HELP_ID);
 
   function closeHelp() {
     if (!help()) return;
     help().remove();
+    for (const element of madeInert) element.removeAttribute('inert');
+    madeInert = [];
     returnFocus?.focus?.();
     returnFocus = null;
   }
@@ -96,6 +100,9 @@ export function keyboardShortcuts(host) {
     });
     const close = overlay.querySelector('button');
     close.addEventListener('click', closeHelp);
+    // The rest of the page is inert while it's open, as behind the dialog.
+    madeInert = [...document.body.children].filter((element) => !element.hasAttribute('inert'));
+    for (const element of madeInert) element.setAttribute('inert', '');
     document.body.append(overlay);
     close.focus();
   }
