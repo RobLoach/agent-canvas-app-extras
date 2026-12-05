@@ -321,6 +321,16 @@ test('drops unseen runs that were resumed or deleted elsewhere', async (t) => {
   assert.equal(page.badge, 0);
 });
 
+test('parses the unseen runs only when they change, not per conversation', async (t) => {
+  const ended = { execution_status: 'finished' };
+  const page = await withUnseen(t, [A, B], () => [ended, ended]);
+  const parse = t.mock.method(JSON, 'parse');
+  await page.check();
+  const stored = unseen(page);
+  assert.equal(parse.mock.calls.filter((call) => call.arguments[0] === stored).length, 0);
+  assert.equal(page.badge, 2);
+});
+
 test('keeps the unseen runs when the server answers unexpectedly', async (t) => {
   let answer = { detail: 'Bad gateway' };
   const page = await withUnseen(t, [A], () => {

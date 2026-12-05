@@ -135,12 +135,25 @@ function tabTitle() {
 // localStorage, so they're shared by every Canvas window and survive reloads.
 // Only the newest are kept, as each is asked about on every check.
 const MAX_UNSEEN = 50;
+// The stored text as last parsed, so each check and render only parses it
+// again once it changes, here or in another window.
+let unseenCache = { raw: undefined, ids: [] };
 const unseenRuns = {
   load() {
-    const ids = readJson(UNSEEN_KEY, []);
-    return new Set(
-      Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').map(conversationKey) : [],
-    );
+    let raw = null;
+    try {
+      raw = localStorage.getItem(UNSEEN_KEY);
+    } catch {
+      // Blocked storage keeps nothing.
+    }
+    if (raw !== unseenCache.raw) {
+      const ids = readJson(UNSEEN_KEY, []);
+      unseenCache = {
+        raw,
+        ids: Array.isArray(ids) ? ids.filter((id) => typeof id === 'string').map(conversationKey) : [],
+      };
+    }
+    return new Set(unseenCache.ids);
   },
   mark(id, unseen) {
     const ids = unseenRuns.load();
