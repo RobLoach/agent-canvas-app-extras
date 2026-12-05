@@ -1115,9 +1115,9 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
       if (watching()) checks.request();
     },
     // Another window marked or cleared a run: the open one can't be unseen
-    // while you're looking at it.
+    // while you're looking at it. A null key means storage was cleared.
     onStorage(key) {
-      if (key !== UNSEEN_KEY) return;
+      if (key !== UNSEEN_KEY && key !== null) return;
       if (openId && !away()) unseenRuns.mark(openId, false);
       render();
     },
@@ -1355,9 +1355,9 @@ function watchUnread(host, loadConversations, checks) {
       render();
       checks.request();
     },
-    // Another window opened a conversation.
+    // Another window opened a conversation, or cleared storage (key null).
     onStorage(key) {
-      if (key !== READ_KEY || !active) return;
+      if ((key !== READ_KEY && key !== null) || !active) return;
       state = readState.load();
       render();
     },
@@ -3017,7 +3017,7 @@ function settingsPage(host, onChange) {
       if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
     },
     onStorage(key) {
-      if (key === STORAGE_KEY) render();
+      if (key === STORAGE_KEY || key === null) render();
     },
     onDomChange: listOtherApps,
   };
@@ -3180,10 +3180,11 @@ function swipeSidebar() {
 // file, so these modules are built into extension.js.
 //
 // Each feature is an object with any of refresh() (settings changed),
-// onDomChange(records), onStorage(key), check() and polling() (the shared
-// Agent Server checks) and dispose(), which activate() calls. Hiding
-// "Running" and "Reading" also reads the agent status's statusOf(), and hears
-// of status changes through its onStatus().
+// onDomChange(records), onStorage(key) (key is null when another tab cleared
+// storage), check() and polling() (the shared Agent Server checks) and
+// dispose(), which activate() calls. Hiding "Running" and "Reading" also
+// reads the agent status's statusOf(), and hears of status changes through
+// its onStatus().
 
 // The running copy's dispose, on the page's window. Canvas disposes an app
 // before activating it again; should a copy still be running anyway, the new
@@ -3234,11 +3235,13 @@ function activate(host) {
   function each(method, ...args) {
     for (const feature of features) call(feature, method, ...args);
   }
-  // Settings changed in another tab apply here too.
+  // Settings changed in another tab apply here too, as does clearing its
+  // storage, whose key is then null.
   const onStorage = ({ key }) => {
-    if (key === STORAGE_KEY) loadSettings();
+    const changed = key === STORAGE_KEY || key === null;
+    if (changed) loadSettings();
     each('onStorage', key);
-    if (key === STORAGE_KEY) each('refresh');
+    if (changed) each('refresh');
   };
   const onInput = () => {
     if (settings.notificationSounds) unlockAudio();

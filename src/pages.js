@@ -379,7 +379,7 @@ export function settingsPage(host, onChange) {
       if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
     },
     onStorage(key) {
-      if (key === STORAGE_KEY) render();
+      if (key === STORAGE_KEY || key === null) render();
     },
     onDomChange: listOtherApps,
   };

@@ -282,6 +282,20 @@ test('remembers unseen runs across reloads and shares them between windows', asy
   assert.equal(page.badge, 0);
 });
 
+test('forgets unseen runs when another tab clears storage', async (t) => {
+  const { page, host } = await watchRun(t, { tabStatus: true });
+  page.hidden = true;
+  await finish(page, host);
+  assert.equal(page.badge, 1);
+
+  await page.clearStorage();
+  assert.equal(page.badge, 0);
+  page.returnToTab();
+  await page.check();
+  assert.equal(unseen(page), null);
+  assert.equal(page.window.localStorage.getItem('openhands-extras:viewing'), null);
+});
+
 test("counts a run once whether or not its link has Canvas's dashes", async (t) => {
   const dashed = `${A.slice(0, 8)}-${A.slice(8, 12)}-${A.slice(12, 16)}-${A.slice(16, 20)}-${A.slice(20)}`;
   const { page, host } = await start(t, {

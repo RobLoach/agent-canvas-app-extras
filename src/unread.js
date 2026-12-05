@@ -213,9 +213,9 @@ export function watchUnread(host, loadConversations, checks) {
       render();
       checks.request();
     },
-    // Another window opened a conversation.
+    // Another window opened a conversation, or cleared storage (key null).
     onStorage(key) {
-      if (key !== READ_KEY || !active) return;
+      if ((key !== READ_KEY && key !== null) || !active) return;
       state = readState.load();
       render();
     },

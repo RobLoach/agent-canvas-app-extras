@@ -117,6 +117,21 @@ test('redraws the switches when another tab changes the settings', async (t) => 
   assert.equal(switchFor(page, 'wideChat').checked, true);
 });
 
+test('resets the switches when another tab clears storage, without saving the old ones back', async (t) => {
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true, tabStatus: true } });
+  await openSettings(page);
+  assert.equal(switchFor(page, 'wideChat').checked, true);
+
+  await page.clearStorage();
+  for (const key of SWITCH_KEYS) assert.equal(switchFor(page, key).checked, false, key);
+  assert.equal(page.document.getElementById('openhands-extras-wide-chat'), null);
+
+  switchFor(page, 'reduceMotion').click();
+  await flush();
+  assert.equal(stored(page).reduceMotion, true);
+  assert.equal(stored(page).wideChat, false);
+});
+
 test('keeps focus on a switch when another tab changes the settings', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL });
   await openSettings(page);

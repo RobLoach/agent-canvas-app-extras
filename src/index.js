@@ -4,10 +4,11 @@
 // file, so these modules are built into extension.js.
 //
 // Each feature is an object with any of refresh() (settings changed),
-// onDomChange(records), onStorage(key), check() and polling() (the shared
-// Agent Server checks) and dispose(), which activate() calls. Hiding
-// "Running" and "Reading" also reads the agent status's statusOf(), and hears
-// of status changes through its onStatus().
+// onDomChange(records), onStorage(key) (key is null when another tab cleared
+// storage), check() and polling() (the shared Agent Server checks) and
+// dispose(), which activate() calls. Hiding "Running" and "Reading" also
+// reads the agent status's statusOf(), and hears of status changes through
+// its onStatus().
 import { ownChange } from './dom.js';
 import { STORAGE_KEY } from './storage.js';
 import { loadSettings, saveSettings, settings } from './settings.js';
@@ -72,11 +73,13 @@ export function activate(host) {
   function each(method, ...args) {
     for (const feature of features) call(feature, method, ...args);
   }
-  // Settings changed in another tab apply here too.
+  // Settings changed in another tab apply here too, as does clearing its
+  // storage, whose key is then null.
   const onStorage = ({ key }) => {
-    if (key === STORAGE_KEY) loadSettings();
+    const changed = key === STORAGE_KEY || key === null;
+    if (changed) loadSettings();
     each('onStorage', key);
-    if (key === STORAGE_KEY) each('refresh');
+    if (changed) each('refresh');
   };
   const onInput = () => {
     if (settings.notificationSounds) unlockAudio();

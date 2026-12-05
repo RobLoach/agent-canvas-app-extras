@@ -109,6 +109,19 @@ test('shares what you have read with your other windows', async (t) => {
   assert.deepEqual(unread(page), ['Alpha']);
 });
 
+test('forgets what was read when another tab clears storage', async (t) => {
+  const { page, host } = await open(t);
+  host.updated[A] = LATER;
+  await page.wait(60_000);
+  assert.deepEqual(unread(page), ['Alpha']);
+
+  await page.clearStorage();
+  assert.deepEqual(unread(page), []);
+  await page.check();
+  await page.wait(60_000);
+  assert.equal(page.window.localStorage.getItem(READ), null);
+});
+
 test('asks for nothing while off, and forgets what was read when switched off', async (t) => {
   const { page, host } = await open(t, { settings: {} });
   await page.check();

@@ -418,9 +418,9 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
       if (watching()) checks.request();
     },
     // Another window marked or cleared a run: the open one can't be unseen
-    // while you're looking at it.
+    // while you're looking at it. A null key means storage was cleared.
     onStorage(key) {
-      if (key !== UNSEEN_KEY) return;
+      if (key !== UNSEEN_KEY && key !== null) return;
       if (openId && !away()) unseenRuns.mark(openId, false);
       render();
     },

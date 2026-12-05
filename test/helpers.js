@@ -152,6 +152,12 @@ export function setupPage(
       );
       await flush();
     },
+    // Another tab cleared storage, which fires a storage event with no key.
+    async clearStorage() {
+      window.localStorage.clear();
+      window.dispatchEvent(new window.StorageEvent('storage', { key: null }));
+      await flush();
+    },
     navigate(path) {
       window.history.pushState({}, '', path);
     },
