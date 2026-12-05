@@ -10,6 +10,10 @@ import { optionValue } from './settings.js';
 // confirmation, and while Unread markers is on.
 export const checkMs = () => optionValue('checkInterval') ?? 10000;
 
+// The longest wait between checks while the Agent Server can't be reached,
+// unless Check for changes every is longer.
+const MAX_BACKOFF_MS = 5 * 60 * 1000;
+
 // The most ids the Agent Server takes in one request.
 const MAX_IDS = 99;
 
@@ -50,9 +54,11 @@ export function conversationLoader(host) {
 
 // Run task at most once per gap(), folding the calls in between into one run at
 // the end of it, and never two at once: a call during a run queues another,
-// which now() runs as soon as the first is done.
+// which now() runs as soon as the first is done. Each run in a row that fails
+// doubles the gap, up to MAX_BACKOFF_MS, until one gets through.
 export function throttle(task, gap) {
   let last = 0;
+  let failures = 0;
   let trailing = 0;
   let running = false;
   // false, true, or 'now' to skip the gap.
@@ -68,8 +74,10 @@ export function throttle(task, gap) {
     running = true;
     try {
       await task();
+      failures = 0;
     } catch {
-      // The next run tries again.
+      // The next run tries again, later.
+      failures++;
     } finally {
       running = false;
     }
@@ -80,10 +88,13 @@ export function throttle(task, gap) {
     }
   }
 
+  const backoff = () =>
+    failures ? Math.max(gap(), Math.min(gap() * 2 ** failures, MAX_BACKOFF_MS)) : gap();
+
   function request() {
     // Check for changes every is Disabled.
     if (gap() === Infinity) return;
-    const wait = last + gap() - Date.now();
+    const wait = last + backoff() - Date.now();
     if (wait <= 0) {
       run();
     } else if (!trailing) {

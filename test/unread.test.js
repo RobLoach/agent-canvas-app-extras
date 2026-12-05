@@ -260,6 +260,9 @@ test('asks about them all again after a full check fails', async (t) => {
   await page.wait(60_000);
   fail = false;
   const requests = host.requests.length;
+  // The failure doubles the gap before the next check.
+  await page.wait(10_000);
+  assert.equal(host.requests.length, requests);
   await page.wait(10_000);
 
   assert.deepEqual(host.requests.slice(requests), [SWEEP]);
@@ -287,6 +290,21 @@ test('pages on while every conversation in the sweep is new', async (t) => {
 
   assert.deepEqual(host.requests.slice(requests), [SWEEP, `${SWEEP}&page_id=10`]);
   assert.equal(unread(page).length, 12);
+});
+
+test('stops a sweep after ten pages', async (t) => {
+  const ids = Array.from({ length: 150 }, (_, index) => index.toString(16).padStart(32, 'c'));
+  const { page, host } = await open(t, {
+    body: `<div data-testid="conversation-panel">${ids.map((id, index) => card(id, `Chat ${index}`)).join('')}</div>`,
+    updated: Object.fromEntries(ids.map((id) => [id, EARLIER])),
+  });
+  for (const id of ids) host.updated[id] = LATER;
+  const requests = host.requests.length;
+  await page.wait(60_000);
+
+  const sweeps = host.requests.slice(requests);
+  assert.equal(sweeps.length, 10);
+  assert.ok(sweeps.every((path) => path.startsWith(SWEEP)));
 });
 
 test('splits a long sidebar into requests of at most 99 ids', async (t) => {

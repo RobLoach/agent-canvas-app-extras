@@ -243,12 +243,17 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
     if (!disposed) onRender();
   }
 
+  // A count that fails keeps the last one, and fails the check.
+  let countFailed = null;
   const fetchCount = () => {
     countedAt = Date.now();
     return host.agentServer
       .request({ path: WAITING_COUNT_PATH })
       .then((count) => Number(count) || 0)
-      .catch(() => waiting);
+      .catch((error) => {
+        countFailed = error;
+        return waiting;
+      });
   };
 
   // Whether the run started or stopped waiting for your confirmation.
@@ -305,6 +310,8 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
 
   async function check() {
     if (disposed) return;
+    countFailed = null;
+    let failed = null;
     const nextOpenId = watching() ? openConversationId() : null;
     if (nextOpenId !== openId) {
       openId = nextOpenId;
@@ -348,12 +355,15 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
             waiting = await fetchCount();
           }
         }
-      } catch {
+      } catch (error) {
         // Keep the last known statuses; the next check retries.
+        failed = error;
       }
       if (disposed) return;
       render();
     }
+    // So checks wait longer while the Agent Server is down.
+    if (failed ?? countFailed) throw failed ?? countFailed;
   }
 
   // Poll while a run is going: runs you navigated away from don't re-render

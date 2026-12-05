@@ -122,3 +122,38 @@ test('never checks while Check for changes every is Disabled', async (t) => {
   await page.changeSettings({ tabStatus: true, checkInterval: '10s' });
   assert.equal(statusChecks(host).length, before + 1);
 });
+
+test('checks less often while the Agent Server is unreachable, and as before once it is back', async (t) => {
+  const { page, host } = await openA(t, { tabStatus: true }, 'running');
+  const { request } = host.agentServer;
+  let fail = true;
+  host.agentServer.request = async (options) => {
+    if (!fail) return request(options);
+    host.requests.push(options.path);
+    throw new Error('Offline');
+  };
+  // Each failure doubles the wait: 20, 40, then 80 seconds.
+  const at = [];
+  let requests = statusChecks(host).length;
+  for (let second = 1; second <= 140; second++) {
+    await page.wait(1000);
+    if (statusChecks(host).length > requests) at.push(second);
+    requests = statusChecks(host).length;
+  }
+  assert.deepEqual(at, [10, 30, 70]);
+
+  // Up to five minutes at most.
+  for (let wait = 0; wait < 4; wait++) await page.wait(5 * 60 * 1000);
+  requests = statusChecks(host).length;
+  await page.wait(4 * 60 * 1000);
+  assert.equal(statusChecks(host).length, requests);
+  await page.wait(60 * 1000);
+  assert.equal(statusChecks(host).length, requests + 1);
+
+  // The first check that gets through polls every 10 seconds again.
+  fail = false;
+  await page.wait(5 * 60 * 1000);
+  requests = statusChecks(host).length;
+  await page.wait(10_000);
+  assert.equal(statusChecks(host).length, requests + 1);
+});

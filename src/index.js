@@ -53,12 +53,16 @@ export function activate(host) {
   // Checks poll while any feature wants them to.
   let poll = 0;
   const features = [];
+  // A feature's check that fails, e.g. with the Agent Server down, fails the
+  // run, so the next ones wait longer.
   const checks = throttle(async () => {
-    await Promise.allSettled(features.map((feature) => feature.check?.()));
+    const results = await Promise.allSettled(features.map((feature) => feature.check?.()));
     clearTimeout(poll);
     poll = !disposed && features.some((feature) => feature.polling?.())
       ? setTimeout(checks.request, checkMs())
       : 0;
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }, checkMs);
   let agentStatus = null;
   let collapseActivity = null;

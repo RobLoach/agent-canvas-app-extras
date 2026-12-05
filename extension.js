@@ -611,6 +611,10 @@ function saveSettings(next) {
 // confirmation, and while Unread markers is on.
 const checkMs = () => optionValue('checkInterval') ?? 10000;
 
+// The longest wait between checks while the Agent Server can't be reached,
+// unless Check for changes every is longer.
+const MAX_BACKOFF_MS = 5 * 60 * 1000;
+
 // The most ids the Agent Server takes in one request.
 const MAX_IDS = 99;
 
@@ -651,9 +655,11 @@ function conversationLoader(host) {
 
 // Run task at most once per gap(), folding the calls in between into one run at
 // the end of it, and never two at once: a call during a run queues another,
-// which now() runs as soon as the first is done.
+// which now() runs as soon as the first is done. Each run in a row that fails
+// doubles the gap, up to MAX_BACKOFF_MS, until one gets through.
 function throttle(task, gap) {
   let last = 0;
+  let failures = 0;
   let trailing = 0;
   let running = false;
   // false, true, or 'now' to skip the gap.
@@ -669,8 +675,10 @@ function throttle(task, gap) {
     running = true;
     try {
       await task();
+      failures = 0;
     } catch {
-      // The next run tries again.
+      // The next run tries again, later.
+      failures++;
     } finally {
       running = false;
     }
@@ -681,10 +689,13 @@ function throttle(task, gap) {
     }
   }
 
+  const backoff = () =>
+    failures ? Math.max(gap(), Math.min(gap() * 2 ** failures, MAX_BACKOFF_MS)) : gap();
+
   function request() {
     // Check for changes every is Disabled.
     if (gap() === Infinity) return;
-    const wait = last + gap() - Date.now();
+    const wait = last + backoff() - Date.now();
     if (wait <= 0) {
       run();
     } else if (!trailing) {
@@ -940,12 +951,17 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
     if (!disposed) onRender();
   }
 
+  // A count that fails keeps the last one, and fails the check.
+  let countFailed = null;
   const fetchCount = () => {
     countedAt = Date.now();
     return host.agentServer
       .request({ path: WAITING_COUNT_PATH })
       .then((count) => Number(count) || 0)
-      .catch(() => waiting);
+      .catch((error) => {
+        countFailed = error;
+        return waiting;
+      });
   };
 
   // Whether the run started or stopped waiting for your confirmation.
@@ -1002,6 +1018,8 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
 
   async function check() {
     if (disposed) return;
+    countFailed = null;
+    let failed = null;
     const nextOpenId = watching() ? openConversationId() : null;
     if (nextOpenId !== openId) {
       openId = nextOpenId;
@@ -1045,12 +1063,15 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
             waiting = await fetchCount();
           }
         }
-      } catch {
+      } catch (error) {
         // Keep the last known statuses; the next check retries.
+        failed = error;
       }
       if (disposed) return;
       render();
     }
+    // So checks wait longer while the Agent Server is down.
+    if (failed ?? countFailed) throw failed ?? countFailed;
   }
 
   // Poll while a run is going: runs you navigated away from don't re-render
@@ -1190,6 +1211,9 @@ const readState = {
 // than at the last sweep.
 const UNREAD_ALL_MS = 60000;
 const SWEEP_PATH = '/api/conversations/search?sort_order=UPDATED_AT_DESC&limit=10';
+// The most pages one sweep asks for, so it can't page through every
+// conversation.
+const SWEEP_PAGES = 10;
 const CARD_TITLE = '[data-testid="conversation-card-title"]';
 // Whether a change the body observer reported was to the sidebar's cards.
 const touchesCards = (records) =>
@@ -1253,6 +1277,7 @@ function watchUnread(host, loadConversations, checks) {
 
   async function sweep() {
     let pageId = null;
+    let pages = 0;
     do {
       const query = pageId ? `&page_id=${encodeURIComponent(pageId)}` : '';
       const page = await host.agentServer.request({ path: SWEEP_PATH + query });
@@ -1264,8 +1289,9 @@ function watchUnread(host, loadConversations, checks) {
         updated.set(conversationKey(info.id), at);
         if (at <= sweptTo) older = true;
       }
-      pageId = older ? null : page.next_page_id;
-    } while (pageId);
+      // With no time to stop at, e.g. no card had one, one page does.
+      pageId = older || !Number.isFinite(sweptTo) ? null : page.next_page_id;
+    } while (pageId && ++pages < SWEEP_PAGES);
   }
 
   async function check() {
@@ -1280,6 +1306,7 @@ function watchUnread(host, loadConversations, checks) {
     const all = keys.length === cards.size;
     const sweepDue = !all && startedAt - sweptAt >= Math.max(UNREAD_ALL_MS, checkMs());
     if (!keys.length && !sweepDue) return;
+    let failed = null;
     try {
       if (keys.length) {
         const infos = await loadConversations(keys);
@@ -1297,14 +1324,17 @@ function watchUnread(host, loadConversations, checks) {
         sweptAt = startedAt;
         sweptTo = Math.max(...updated.values());
       }
-    } catch {
+    } catch (error) {
       // Keep the last known times; the next check retries.
+      failed = error;
     }
     if (!active) return;
     // The first check after switching on counts everything so far as read.
     state ??= readState.load();
-    if (!state && updated.size) {
-      state = { since: Math.max(...updated.values()), seen: {} };
+    // Not until a conversation has a time, as none can't be stored.
+    const since = Math.max(...updated.values());
+    if (!state && Number.isFinite(since)) {
+      state = { since, seen: {} };
       readState.save(state);
     }
     if (state && left.size) {
@@ -1317,6 +1347,8 @@ function watchUnread(host, loadConversations, checks) {
       readState.save(state);
     }
     render();
+    // So checks wait longer while the Agent Server is down.
+    if (failed) throw failed;
   }
 
   // Coming back to the tab sweeps again.
@@ -3215,12 +3247,16 @@ function activate(host) {
   // Checks poll while any feature wants them to.
   let poll = 0;
   const features = [];
+  // A feature's check that fails, e.g. with the Agent Server down, fails the
+  // run, so the next ones wait longer.
   const checks = throttle(async () => {
-    await Promise.allSettled(features.map((feature) => feature.check?.()));
+    const results = await Promise.allSettled(features.map((feature) => feature.check?.()));
     clearTimeout(poll);
     poll = !disposed && features.some((feature) => feature.polling?.())
       ? setTimeout(checks.request, checkMs())
       : 0;
+    const failed = results.find((result) => result.status === 'rejected');
+    if (failed) throw failed.reason;
   }, checkMs);
   let agentStatus = null;
   let collapseActivity = null;

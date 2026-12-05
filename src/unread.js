@@ -48,6 +48,9 @@ const readState = {
 // than at the last sweep.
 const UNREAD_ALL_MS = 60000;
 const SWEEP_PATH = '/api/conversations/search?sort_order=UPDATED_AT_DESC&limit=10';
+// The most pages one sweep asks for, so it can't page through every
+// conversation.
+const SWEEP_PAGES = 10;
 export const CARD_TITLE = '[data-testid="conversation-card-title"]';
 // Whether a change the body observer reported was to the sidebar's cards.
 const touchesCards = (records) =>
@@ -111,6 +114,7 @@ export function watchUnread(host, loadConversations, checks) {
 
   async function sweep() {
     let pageId = null;
+    let pages = 0;
     do {
       const query = pageId ? `&page_id=${encodeURIComponent(pageId)}` : '';
       const page = await host.agentServer.request({ path: SWEEP_PATH + query });
@@ -122,8 +126,9 @@ export function watchUnread(host, loadConversations, checks) {
         updated.set(conversationKey(info.id), at);
         if (at <= sweptTo) older = true;
       }
-      pageId = older ? null : page.next_page_id;
-    } while (pageId);
+      // With no time to stop at, e.g. no card had one, one page does.
+      pageId = older || !Number.isFinite(sweptTo) ? null : page.next_page_id;
+    } while (pageId && ++pages < SWEEP_PAGES);
   }
 
   async function check() {
@@ -138,6 +143,7 @@ export function watchUnread(host, loadConversations, checks) {
     const all = keys.length === cards.size;
     const sweepDue = !all && startedAt - sweptAt >= Math.max(UNREAD_ALL_MS, checkMs());
     if (!keys.length && !sweepDue) return;
+    let failed = null;
     try {
       if (keys.length) {
         const infos = await loadConversations(keys);
@@ -155,14 +161,17 @@ export function watchUnread(host, loadConversations, checks) {
         sweptAt = startedAt;
         sweptTo = Math.max(...updated.values());
       }
-    } catch {
+    } catch (error) {
       // Keep the last known times; the next check retries.
+      failed = error;
     }
     if (!active) return;
     // The first check after switching on counts everything so far as read.
     state ??= readState.load();
-    if (!state && updated.size) {
-      state = { since: Math.max(...updated.values()), seen: {} };
+    // Not until a conversation has a time, as none can't be stored.
+    const since = Math.max(...updated.values());
+    if (!state && Number.isFinite(since)) {
+      state = { since, seen: {} };
       readState.save(state);
     }
     if (state && left.size) {
@@ -175,6 +184,8 @@ export function watchUnread(host, loadConversations, checks) {
       readState.save(state);
     }
     render();
+    // So checks wait longer while the Agent Server is down.
+    if (failed) throw failed;
   }
 
   // Coming back to the tab sweeps again.
