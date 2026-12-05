@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activateExtension, fakeHost, flush, setupPage, start } from './helpers.js';
+import { flush, start } from './helpers.js';
 
 const HEAD = '<meta name="viewport" content="width=device-width, initial-scale=1">';
 const BODY =
@@ -19,6 +19,13 @@ const viewport = (page) =>
 const meta = (page, name) =>
   page.document.querySelector(`meta[name="${name}"]`)?.content;
 const safeArea = (page) => page.document.getElementById('openhands-extras-safe-area');
+// The app, with Installable app on, on a Canvas page; before(page) sets it
+// up first.
+const startOn = (t, before) => start(t, { head: HEAD, body: BODY, settings: ON, before });
+// Canvas served under /canvas.
+const inCanvasPath = (page) => {
+  page.window.__reactRouterContext = { basename: '/canvas' };
+};
 
 test('Installable app is off by default', async (t) => {
   const { page } = await start(t, { head: HEAD, body: BODY });
@@ -28,8 +35,7 @@ test('Installable app is off by default', async (t) => {
 });
 
 test('links a manifest, iOS tags and safe-area padding, and removes them when disabled', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
-  const dispose = await activateExtension(page, fakeHost());
+  const { page, dispose } = await startOn(t);
 
   assert.equal(link(page).rel, 'manifest');
   const app = manifest(page);
@@ -67,20 +73,20 @@ test('links a manifest, iOS tags and safe-area padding, and removes them when di
 });
 
 test('adds the manifest link with its rel, as Chromium needs', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
   const added = [];
-  new page.window.MutationObserver((records) => {
-    for (const record of records) {
-      for (const node of record.addedNodes) added.push(node.getAttribute('rel'));
-    }
-  }).observe(page.document.head, { childList: true });
-  await activateExtension(page, fakeHost());
+  await startOn(t, (page) => {
+    new page.window.MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) added.push(node.getAttribute('rel'));
+      }
+    }).observe(page.document.head, { childList: true });
+  });
 
   assert.ok(added.includes('manifest'));
 });
 
 test('follows the theme in the manifest colours', async (t) => {
-  const { page } = await start(t, { head: HEAD, body: BODY, settings: ON });
+  const { page } = await startOn(t);
 
   page.document.querySelector('[data-color-theme]').style.backgroundColor =
     'rgb(250, 250, 250)';
@@ -90,9 +96,7 @@ test('follows the theme in the manifest colours', async (t) => {
 });
 
 test("uses Canvas's base path", async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
-  page.window.__reactRouterContext = { basename: '/canvas' };
-  await activateExtension(page, fakeHost());
+  const { page } = await startOn(t, inCanvasPath);
 
   const app = manifest(page);
   assert.equal(app.start_url, 'https://canvas.test/canvas/');
@@ -113,22 +117,21 @@ test('stands down when Canvas links a manifest itself', async (t) => {
 });
 
 test("draws Canvas's icon as PNGs where the browser can", async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
-  const { window } = page;
-  window.Image = class {
-    set src(url) {
-      this.url = url;
-      setImmediate(() => this.onload());
-    }
-  };
-  window.HTMLCanvasElement.prototype.getContext = () => ({
-    fillRect() {},
-    drawImage() {},
+  const { page } = await startOn(t, ({ window }) => {
+    window.Image = class {
+      set src(url) {
+        this.url = url;
+        setImmediate(() => this.onload());
+      }
+    };
+    window.HTMLCanvasElement.prototype.getContext = () => ({
+      fillRect() {},
+      drawImage() {},
+    });
+    window.HTMLCanvasElement.prototype.toDataURL = function () {
+      return `data:image/png;base64,${this.width}`;
+    };
   });
-  window.HTMLCanvasElement.prototype.toDataURL = function () {
-    return `data:image/png;base64,${this.width}`;
-  };
-  await activateExtension(page, fakeHost());
 
   assert.deepEqual(
     manifest(page).icons.map(({ sizes, type, purpose }) => `${sizes} ${type} ${purpose}`),
@@ -146,9 +149,7 @@ test("draws Canvas's icon as PNGs where the browser can", async (t) => {
 });
 
 test('adds New chat and Settings shortcuts, and reuses the open window', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
-  page.window.__reactRouterContext = { basename: '/canvas' };
-  await activateExtension(page, fakeHost());
+  const { page } = await startOn(t, inCanvasPath);
 
   const app = manifest(page);
   assert.deepEqual(app.shortcuts, [
@@ -159,12 +160,11 @@ test('adds New chat and Settings shortcuts, and reuses the open window', async (
 });
 
 test('takes launches into the open window, under the base path', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
-  page.window.__reactRouterContext = { basename: '/canvas' };
   let consumer = null;
-  page.window.launchQueue = { setConsumer: (next) => (consumer = next) };
-  const host = fakeHost();
-  const dispose = await activateExtension(page, host);
+  const { page, host, dispose } = await startOn(t, (page) => {
+    inCanvasPath(page);
+    page.window.launchQueue = { setConsumer: (next) => (consumer = next) };
+  });
 
   consumer({ targetURL: 'https://canvas.test/canvas/settings' });
   consumer({ targetURL: 'https://canvas.test/canvas/conversations' });
@@ -180,14 +180,14 @@ test('takes launches into the open window, under the base path', async (t) => {
 });
 
 test('links the manifest only once its icons are drawn', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
   let loaded = null;
-  page.window.Image = class {
-    set src(url) {
-      loaded = () => this.onerror();
-    }
-  };
-  await activateExtension(page, fakeHost());
+  const { page } = await startOn(t, (page) => {
+    page.window.Image = class {
+      set src(url) {
+        loaded = () => this.onerror();
+      }
+    };
+  });
 
   assert.equal(link(page), null);
   assert.equal(meta(page, 'apple-mobile-web-app-capable'), 'yes');
@@ -202,10 +202,12 @@ const THEME_BODY =
 const themeColor = (page) => page.document.querySelector('meta[name="theme-color"]');
 
 test('matches the theme-color to Canvas and follows theme changes', async (t) => {
-  const page = setupPage(t, { body: THEME_BODY, settings: { installableApp: true } });
-  // As in Canvas, <body> is marked too, and comes first.
-  page.document.body.setAttribute('data-agent-server-ui', '');
-  await activateExtension(page, fakeHost());
+  const { page } = await start(t, {
+    body: THEME_BODY,
+    settings: { installableApp: true },
+    // As in Canvas, <body> is marked too, and comes first.
+    before: (page) => page.document.body.setAttribute('data-agent-server-ui', ''),
+  });
   assert.equal(themeColor(page).content, 'rgb(10, 20, 30)');
   assert.equal(page.document.head.firstElementChild, themeColor(page));
 
@@ -226,8 +228,7 @@ test('follows a re-mounted theme root', async (t) => {
 });
 
 test('leaves the theme-color alone while off, and removes it when disabled', async (t) => {
-  const page = setupPage(t, { body: THEME_BODY });
-  const dispose = await activateExtension(page, fakeHost());
+  const { page, dispose } = await start(t, { body: THEME_BODY });
   assert.equal(themeColor(page), null);
 
   await page.changeSettings({ installableApp: true });
@@ -238,7 +239,7 @@ test('leaves the theme-color alone while off, and removes it when disabled', asy
 });
 
 test('does not rebuild the manifest as the chat changes', async (t) => {
-  const { page } = await start(t, { head: HEAD, body: BODY, settings: ON });
+  const { page } = await startOn(t);
   let styles = 0;
   const { getComputedStyle } = page.window;
   page.window.getComputedStyle = (...args) => {
@@ -253,14 +254,14 @@ test('does not rebuild the manifest as the chat changes', async (t) => {
 });
 
 test('adds nothing back when its icons finish drawing after it is disabled', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
   let loaded = null;
-  page.window.Image = class {
-    set src(url) {
-      loaded = () => this.onerror();
-    }
-  };
-  const dispose = await activateExtension(page, fakeHost());
+  const { page, dispose } = await startOn(t, (page) => {
+    page.window.Image = class {
+      set src(url) {
+        loaded = () => this.onerror();
+      }
+    };
+  });
   dispose();
   loaded();
   await flush();
@@ -271,14 +272,14 @@ test('adds nothing back when its icons finish drawing after it is disabled', asy
 });
 
 test('draws its icons again when switched back on', async (t) => {
-  const page = setupPage(t, { head: HEAD, body: BODY, settings: ON });
   const loads = [];
-  page.window.Image = class {
-    set src(url) {
-      loads.push(() => this.onerror());
-    }
-  };
-  await activateExtension(page, fakeHost());
+  const { page } = await startOn(t, (page) => {
+    page.window.Image = class {
+      set src(url) {
+        loads.push(() => this.onerror());
+      }
+    };
+  });
   await page.changeSettings({});
   loads[0]();
   await page.changeSettings(ON);

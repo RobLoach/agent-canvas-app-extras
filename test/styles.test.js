@@ -1,15 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  activateExtension,
-  cssRules,
-  fakeHost,
-  flush,
-  openSettings,
-  setupPage,
-  start,
-  styleRule,
-} from './helpers.js';
+import { cssRules, flush, openSettings, start, styleRule } from './helpers.js';
 
 // The switches that are only a style.
 
@@ -32,8 +23,7 @@ describe('Wide chat', () => {
   });
 
   test('widens the chat thread but not other max-w-200 columns', async (t) => {
-    const page = setupPage(t, { body: BODY, settings: { wideChat: true } });
-    const dispose = await activateExtension(page, fakeHost());
+    const { page, dispose } = await start(t, { body: BODY, settings: { wideChat: true } });
 
     const selector = wideSelector(page.document);
     assert.ok(page.document.getElementById('thread').matches(selector));
@@ -71,8 +61,7 @@ describe('Focused new chat', () => {
   });
 
   test("hides the heading and tagline, leaving the page's layout as Canvas has it", async (t) => {
-    const page = setupPage(t, { body: BODY, settings: { focusedNewChat: true } });
-    const dispose = await activateExtension(page, fakeHost());
+    const { page, dispose } = await start(t, { body: BODY, settings: { focusedNewChat: true } });
 
     assert.equal(ruleFor(page, 'home-title').style.display, 'none');
     for (const id of ['home', 'starting', 'home-toggle', 'home-input']) {
@@ -118,8 +107,7 @@ describe('Sidebar switches', () => {
   });
 
   test('Hide command search hides only the Search commands button', async (t) => {
-    const page = setupPage(t, { body: BODY, settings: { hideCommandSearch: true } });
-    const dispose = await activateExtension(page, fakeHost());
+    const { page, dispose } = await start(t, { body: BODY, settings: { hideCommandSearch: true } });
 
     for (const where of ['wide', 'drawer']) {
       assert.ok(hidden(page, STYLES.hideCommandSearch, `${where}-search`), where);
@@ -249,8 +237,7 @@ describe('Accessibility switches', () => {
   });
 
   test('Bigger tap targets sizes controls on touch screens only', async (t) => {
-    const page = setupPage(t, { body: BODY, settings: { biggerTapTargets: true } });
-    const dispose = await activateExtension(page, fakeHost());
+    const { page, dispose } = await start(t, { body: BODY, settings: { biggerTapTargets: true } });
 
     assert.match(
       page.document.getElementById(STYLES.biggerTapTargets).textContent,
@@ -274,7 +261,6 @@ describe('Accessibility switches', () => {
 });
 
 describe('Font size', () => {
-  const SETTINGS_URL = 'https://canvas.test/extensions/openhands-app-extras/settings';
   const style = (page) => page.document.getElementById('openhands-extras-font-size')?.textContent;
   const select = (page) => page.document.querySelector('[data-testid="extras-fontSize-select"]');
   function choose(page, value) {
@@ -283,8 +269,7 @@ describe('Font size', () => {
   }
 
   test('Font size starts at the default, leaving the page alone', async (t) => {
-    const page = setupPage(t, { url: SETTINGS_URL });
-    await openSettings(page);
+    const { page } = await openSettings(t);
 
     assert.equal(style(page), undefined);
     assert.equal(select(page).value, 'default');
@@ -296,8 +281,7 @@ describe('Font size', () => {
   });
 
   test("scales the page's root font size, and saves the choice", async (t) => {
-    const page = setupPage(t, { url: SETTINGS_URL });
-    await openSettings(page);
+    const { page } = await openSettings(t);
 
     choose(page, 'larger');
     await flush();
@@ -314,8 +298,7 @@ describe('Font size', () => {
   });
 
   test('applies a saved size on load, and ignores one it does not know', async (t) => {
-    const page = setupPage(t, { settings: { fontSize: 'small' } });
-    const dispose = await activateExtension(page, fakeHost());
+    const { page, dispose } = await start(t, { settings: { fontSize: 'small' } });
     assert.equal(style(page), 'html { font-size: 93.75%; }');
 
     await page.changeSettings({ fontSize: 'enormous' });
@@ -327,8 +310,7 @@ describe('Font size', () => {
   });
 
   test('Reset settings puts the size back', async (t) => {
-    const page = setupPage(t, { url: SETTINGS_URL, settings: { fontSize: 'large' } });
-    await openSettings(page);
+    const { page } = await openSettings(t, { settings: { fontSize: 'large' } });
     page.document.querySelector('[data-testid="extras-reset-settings"]').click();
     await flush();
 

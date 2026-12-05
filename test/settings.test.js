@@ -1,22 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  activateExtension,
-  fakeHost,
-  flush,
-  mountPage,
-  openSettings,
-  setupPage,
-  start,
-} from './helpers.js';
+import { flush, mountPage, openSettings, SETTINGS_PATH, start } from './helpers.js';
 
 const CARDS = `
   <article data-testid="canvas-extension-card-demo-page"><header></header><footer></footer></article>
   <article id="card" data-testid="canvas-extension-card-openhands-app-extras">
     <header></header><p>Description</p><footer></footer>
   </article>`;
-const SETTINGS_PATH = '/extensions/openhands-app-extras/settings';
-const SETTINGS_URL = `https://canvas.test${SETTINGS_PATH}`;
 // Customize's menu, as Canvas renders it.
 const MENU =
   '<div id="menu"><a data-testid="sidebar-extensions-/plugins" href="/plugins">Plugins</a><a data-testid="sidebar-extensions-/apps" href="/apps">Apps</a></div>';
@@ -68,9 +58,7 @@ test('leaves its card on Customize > Apps as Canvas renders it', async (t) => {
 });
 
 test("adds Extras under Apps in Customize's menu", async (t) => {
-  const page = setupPage(t, { body: MENU });
-  const host = fakeHost();
-  const dispose = await activateExtension(page, host);
+  const { page, host, dispose } = await start(t, { body: MENU });
 
   const links = [...page.document.querySelectorAll('#menu > a')];
   assert.deepEqual(links.map((link) => link.textContent), ['Plugins', 'Apps', 'Extras']);
@@ -93,9 +81,7 @@ test("hides the settings page's sidebar link", async (t) => {
 });
 
 test('lists every switch under its group on the settings page, beside Customize', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  const host = fakeHost();
-  await openSettings(page, host);
+  const { page, host } = await openSettings(t);
 
   const headings = [...page.document.querySelectorAll('h3')].map((h) => h.textContent);
   assert.deepEqual(headings, ['Chat', 'Sidebar', 'Notifications', 'Accessibility', 'Phone and app']);
@@ -110,16 +96,14 @@ test('lists every switch under its group on the settings page, beside Customize'
 });
 
 test('redraws the switches when another tab changes the settings', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   await page.changeSettings({ wideChat: true });
   assert.equal(switchFor(page, 'wideChat').checked, true);
 });
 
 test('resets the switches when another tab clears storage, without saving the old ones back', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true, tabStatus: true } });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { wideChat: true, tabStatus: true } });
   assert.equal(switchFor(page, 'wideChat').checked, true);
 
   await page.clearStorage();
@@ -133,8 +117,7 @@ test('resets the switches when another tab clears storage, without saving the ol
 });
 
 test('keeps focus on a switch when another tab changes the settings', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
   switchFor(page, 'tabStatus').focus();
 
   await page.changeSettings({ wideChat: true });
@@ -142,8 +125,7 @@ test('keeps focus on a switch when another tab changes the settings', async (t) 
 });
 
 test('keeps focus on Reset settings once it resets', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true } });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { wideChat: true } });
   const button = () => page.document.querySelector('[data-testid="extras-reset-settings"]');
 
   button().focus();
@@ -153,8 +135,7 @@ test('keeps focus on Reset settings once it resets', async (t) => {
 });
 
 test('saves and applies a switch', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   switchFor(page, 'wideChat').click();
   await flush();
@@ -164,10 +145,12 @@ test('saves and applies a switch', async (t) => {
 });
 
 test('turns notifications back off when the browser denies permission', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  page.permission = 'default';
-  page.permissionAnswer = 'denied';
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    before(page) {
+      page.permission = 'default';
+      page.permissionAnswer = 'denied';
+    },
+  });
 
   switchFor(page, 'notifications').click();
   await flush();
@@ -179,10 +162,12 @@ test('turns notifications back off when the browser denies permission', async (t
 
 test('turns notifications back off when the permission prompt fails', async (t) => {
   const unhandled = watchUnhandled(t);
-  const page = setupPage(t, { url: SETTINGS_URL });
-  page.permission = 'default';
-  page.window.Notification.requestPermission = () => Promise.reject(new Error('No prompt'));
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    before(page) {
+      page.permission = 'default';
+      page.window.Notification.requestPermission = () => Promise.reject(new Error('No prompt'));
+    },
+  });
 
   switchFor(page, 'notifications').click();
   await flush();
@@ -194,9 +179,10 @@ test('turns notifications back off when the permission prompt fails', async (t) 
 });
 
 test('shows notifications Off while blocked, keeping the setting On', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
-  page.permission = 'denied';
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notifications: true },
+    before: (page) => (page.permission = 'denied'),
+  });
 
   assert.equal(switchFor(page, 'notifications').checked, false);
   assert.match(hintFor(page, 'notifications'), /blocked/);
@@ -209,19 +195,23 @@ test('shows notifications Off while blocked, keeping the setting On', async (t) 
 });
 
 test('shows notifications On when they are on and allowed', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
-  page.permission = 'granted';
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notifications: true },
+    before: (page) => (page.permission = 'granted'),
+  });
 
   assert.equal(switchFor(page, 'notifications').checked, true);
   assert.doesNotMatch(hintFor(page, 'notifications'), /blocked/);
 });
 
 test('keeps notifications Off when turned on while blocked', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
-  page.permission = 'denied';
-  page.permissionAnswer = 'denied';
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notifications: true },
+    before(page) {
+      page.permission = 'denied';
+      page.permissionAnswer = 'denied';
+    },
+  });
 
   switchFor(page, 'notifications').click();
   await flush();
@@ -230,8 +220,7 @@ test('keeps notifications Off when turned on while blocked', async (t) => {
 });
 
 test('presents each setting as a switch, with a hint read out as it changes', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   for (const key of ['wideChat', 'notifications']) {
     const input = switchFor(page, key);
@@ -243,8 +232,7 @@ test('presents each setting as a switch, with a hint read out as it changes', as
 });
 
 test("lays out each switch as Canvas's settings do: switch and text in the label, the description linked below", async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   for (const key of SWITCH_KEYS) {
     const input = switchFor(page, key);
@@ -276,17 +264,20 @@ test("lays out each switch as Canvas's settings do: switch and text in the label
 });
 
 test('ignores a switch that finishes changing after the app is disabled', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true } });
-  page.permission = 'default';
   let answer;
-  page.window.Notification.requestPermission = () =>
-    new Promise((resolve) => {
-      answer = () => {
-        page.permission = 'granted';
-        resolve('granted');
-      };
-    });
-  const dispose = await openSettings(page);
+  const { page, dispose } = await openSettings(t, {
+    settings: { wideChat: true },
+    before(page) {
+      page.permission = 'default';
+      page.window.Notification.requestPermission = () =>
+        new Promise((resolve) => {
+          answer = () => {
+            page.permission = 'granted';
+            resolve('granted');
+          };
+        });
+    },
+  });
   switchFor(page, 'notifications').click();
   await flush();
 
@@ -299,11 +290,7 @@ test('ignores a switch that finishes changing after the app is disabled', async 
 });
 
 test('resets the settings, turning every feature off', async (t) => {
-  const page = setupPage(t, {
-    url: SETTINGS_URL,
-    settings: { wideChat: true, tabStatus: true },
-  });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { wideChat: true, tabStatus: true } });
   assert.ok(page.document.getElementById('openhands-extras-wide-chat'));
 
   page.document.querySelector('[data-testid="extras-reset-settings"]').click();
@@ -316,16 +303,18 @@ test('resets the settings, turning every feature off', async (t) => {
 });
 
 test('a reset while the permission prompt is open keeps every switch off', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
   let answer;
-  page.window.Notification.requestPermission = () =>
-    new Promise((resolve) => {
-      answer = () => {
-        page.permission = 'granted';
-        resolve('granted');
-      };
-    });
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    before(page) {
+      page.window.Notification.requestPermission = () =>
+        new Promise((resolve) => {
+          answer = () => {
+            page.permission = 'granted';
+            resolve('granted');
+          };
+        });
+    },
+  });
   switchFor(page, 'notifications').click();
   await flush();
 
@@ -337,9 +326,7 @@ test('a reset while the permission prompt is open keeps every switch off', async
 });
 
 test('keeps redrawing after Canvas cleans up an earlier mount late', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  const host = fakeHost();
-  await activateExtension(page, host);
+  const { page, host } = await start(t, { path: SETTINGS_PATH });
   const { unmount: first } = await mountPage(page, host, 'settings');
   await mountPage(page, host, 'settings');
   first();
@@ -349,9 +336,7 @@ test('keeps redrawing after Canvas cleans up an earlier mount late', async (t) =
 });
 
 test('shows the keyboard shortcuts, and links back to Customize on small screens', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  const host = fakeHost();
-  await openSettings(page, host);
+  const { page, host } = await openSettings(t);
 
   page.document.querySelector('[data-testid="extras-show-shortcuts"]').click();
   assert.ok(page.document.getElementById('openhands-extras-shortcuts'));
@@ -363,8 +348,7 @@ test('shows the keyboard shortcuts, and links back to Customize on small screens
 });
 
 test("keeps each switch's hidden checkbox inside its label, so focusing it doesn't scroll the page", async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   for (const key of SWITCH_KEYS) {
     assert.ok(switchFor(page, key).closest('label').classList.contains('relative'), key);
@@ -372,8 +356,7 @@ test("keeps each switch's hidden checkbox inside its label, so focusing it doesn
 });
 
 test('Reset settings puts every setting back, with no Undo', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { wideChat: true, fontSize: 'large' } });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { wideChat: true, fontSize: 'large' } });
   page.document.querySelector('[data-testid="extras-reset-settings"]').click();
   await flush();
 
@@ -383,8 +366,7 @@ test('Reset settings puts every setting back, with no Undo', async (t) => {
 });
 
 test('shows Show keyboard shortcuts only while they are on', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
   const button = () => page.document.querySelector('[data-testid="extras-show-shortcuts"]');
   assert.equal(button().hidden, true);
 
@@ -394,8 +376,7 @@ test('shows Show keyboard shortcuts only while they are on', async (t) => {
 });
 
 test('shows Check for changes every only while a setting that checks is on', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
   // The row in its section's grid.
   const choice = () =>
     page.document.querySelector('[data-testid="extras-checkInterval-select"]').closest('.grid > div');
@@ -412,8 +393,7 @@ test('shows Check for changes every only while a setting that checks is on', asy
 });
 
 test('offers how often to check for changes, every 10 seconds by default', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
 
   const select = page.document.querySelector('[data-testid="extras-checkInterval-select"]');
   assert.equal(select.value, '10s');
@@ -439,8 +419,7 @@ test('offers how often to check for changes, every 10 seconds by default', async
 });
 
 test('shows Send a test notification and Play chime only while their switch is on', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL });
-  await openSettings(page);
+  const { page } = await openSettings(t);
   const button = (id) => page.document.querySelector(`[data-testid="extras-${id}"]`);
 
   for (const [key, id] of [['notifications', 'test-notification'], ['notificationSounds', 'play-chime']]) {
@@ -453,8 +432,7 @@ test('shows Send a test notification and Play chime only while their switch is o
 });
 
 test('sends a test notification even while you are watching', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { notifications: true } });
   const button = () => page.document.querySelector('[data-testid="extras-test-notification"]');
   button().focus();
 
@@ -465,10 +443,13 @@ test('sends a test notification even while you are watching', async (t) => {
 });
 
 test('asks for permission before a test notification, and shows when blocked', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
-  page.permission = 'default';
-  page.permissionAnswer = 'denied';
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notifications: true },
+    before(page) {
+      page.permission = 'default';
+      page.permissionAnswer = 'denied';
+    },
+  });
 
   page.document.querySelector('[data-testid="extras-test-notification"]').click();
   await flush();
@@ -478,7 +459,6 @@ test('asks for permission before a test notification, and shows when blocked', a
 
 test('says when the browser refuses a test notification', async (t) => {
   const unhandled = watchUnhandled(t);
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
   // As on Android, where only service workers may show notifications.
   class Refusing {
     static permission = 'granted';
@@ -486,9 +466,13 @@ test('says when the browser refuses a test notification', async (t) => {
       throw new TypeError('Illegal constructor');
     }
   }
-  page.window.Notification = Refusing;
-  globalThis.Notification = Refusing;
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notifications: true },
+    before(page) {
+      page.window.Notification = Refusing;
+      globalThis.Notification = Refusing;
+    },
+  });
 
   page.document.querySelector('[data-testid="extras-test-notification"]').click();
   await flush();
@@ -498,8 +482,7 @@ test('says when the browser refuses a test notification', async (t) => {
 });
 
 test('plays the chime from Play chime', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
-  await openSettings(page);
+  const { page } = await openSettings(t, { settings: { notificationSounds: true } });
 
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
   await flush();
@@ -507,12 +490,15 @@ test('plays the chime from Play chime', async (t) => {
 });
 
 test('plays the chime from Play chime once the browser lets sound resume', async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
-  // Suspended, as before any click, until the click resumes it.
-  const { prototype } = page.window.AudioContext;
-  Object.defineProperty(prototype, 'state', { get() { return this.running ? 'running' : 'suspended'; } });
-  prototype.resume = async function () { this.running = true; };
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    settings: { notificationSounds: true },
+    // Suspended, as before any click, until the click resumes it.
+    before(page) {
+      const { prototype } = page.window.AudioContext;
+      Object.defineProperty(prototype, 'state', { get() { return this.running ? 'running' : 'suspended'; } });
+      prototype.resume = async function () { this.running = true; };
+    },
+  });
 
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
   await flush();
@@ -521,11 +507,13 @@ test('plays the chime from Play chime once the browser lets sound resume', async
 
 test('Play chime and its switch cope with the browser refusing sound', async (t) => {
   const unhandled = watchUnhandled(t);
-  const page = setupPage(t, { url: SETTINGS_URL });
-  const { prototype } = page.window.AudioContext;
-  Object.defineProperty(prototype, 'state', { get: () => 'suspended' });
-  prototype.resume = () => Promise.reject(new Error('Not allowed'));
-  await openSettings(page);
+  const { page } = await openSettings(t, {
+    before(page) {
+      const { prototype } = page.window.AudioContext;
+      Object.defineProperty(prototype, 'state', { get: () => 'suspended' });
+      prototype.resume = () => Promise.reject(new Error('Not allowed'));
+    },
+  });
 
   switchFor(page, 'notificationSounds').click();
   await flush();
@@ -544,12 +532,9 @@ const appLink = (name, label) =>
 const menuLinks = (page) => [...page.document.querySelectorAll('aside a')];
 
 test("lists other apps' settings pages after Extras in Customize's menu", async (t) => {
-  const page = setupPage(t, {
-    url: SETTINGS_URL,
+  const { page, host } = await openSettings(t, {
     body: appLink('openhands-app-voice', 'Voice') + appLink('openhands-app-extras', 'Extras'),
   });
-  const host = fakeHost();
-  await openSettings(page, host);
 
   const links = menuLinks(page);
   assert.deepEqual(links.map((link) => link.textContent), ['MCP Servers', 'Skills', 'Plugins', 'Apps', 'Extras', 'Voice']);
@@ -567,8 +552,7 @@ test("lists other apps' settings pages after Extras in Customize's menu", async 
 });
 
 test("lists nothing more in Customize's menu without other apps, until Canvas links one", async (t) => {
-  const page = setupPage(t, { url: SETTINGS_URL, body: appLink('openhands-app-extras', 'Extras') });
-  await openSettings(page);
+  const { page } = await openSettings(t, { body: appLink('openhands-app-extras', 'Extras') });
   const labels = () => menuLinks(page).map((link) => link.textContent).slice(4);
   assert.deepEqual(labels(), ['Extras']);
 

@@ -291,9 +291,11 @@ export async function start(
   const page = setupPage(t, { url: `https://canvas.test${path}`, ...pageOptions });
   const host = fakeHost({ statuses, titles, updated, finalResponse });
   before?.(page);
-  await activateExtension(page, host);
-  return { page, host };
+  const dispose = await activateExtension(page, host);
+  return { page, host, dispose };
 }
+
+export const SETTINGS_PATH = '/extensions/openhands-app-extras/settings';
 
 // One of the app's styles' rules, by the style's id, with those inside its
 // media queries; none without the style.
@@ -317,9 +319,9 @@ export async function mountPage(page, host, id, path = '') {
   return { container, unmount };
 }
 
-// The app with its settings page open. Returns the app's disposer.
-export async function openSettings(page, host = fakeHost()) {
-  const dispose = await activateExtension(page, host);
-  await mountPage(page, host, 'settings');
-  return dispose;
+// The app started as start() does, with its settings page open.
+export async function openSettings(t, options = {}) {
+  const app = await start(t, { path: SETTINGS_PATH, ...options });
+  await mountPage(app.page, app.host, 'settings');
+  return app;
 }
