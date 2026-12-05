@@ -43,15 +43,15 @@ export function activate(host) {
     saveSettings(next);
     each('refresh');
   });
-  // Before anything starts, as Canvas throws for a page its copy of the
-  // manifest doesn't declare.
-  const unregisterSettings = host.registerPage(SETTINGS_PAGE, settingsView.mount);
+  let unregisterSettings = null;
+  let observer = null;
   // Hiding "Running" and "Reading" pulses on the open conversation's status.
   // The status and unread checks run together, so their loads share one
   // request.
   const loadConversations = conversationLoader(host);
   // Checks poll while any feature wants them to.
   let poll = 0;
+  const features = [];
   const checks = throttle(async () => {
     await Promise.allSettled(features.map((feature) => feature.check?.()));
     clearTimeout(poll);
@@ -59,26 +59,18 @@ export function activate(host) {
       ? setTimeout(checks.request, checkMs())
       : 0;
   }, checkMs);
-  const collapseActivity = watchCollapseActivity((id) => agentStatus.statusOf(id));
-  const agentStatus = watchAgentStatus(host, loadConversations, checks, () =>
-    collapseActivity.onStatus(),
-  );
-  const features = [
-    watchCustomizeMenu(host),
-    // The settings page's sidebar link is hidden.
-    styleSwitch('sidebar', () => `${appSidebarLink(host.extension.name)} { display: none !important; }`),
-    settingsView,
-    ...Object.entries(STYLE_SWITCHES).map(([key, css]) => styleSwitch(key, css)),
-    watchResponsiveTables(),
-    agentStatus,
-    watchUnread(host, loadConversations, checks),
-    installableApp(host),
-    collapseActivity,
-    keyboardShortcuts(host),
-    swipeSidebar(),
-  ];
+  let agentStatus = null;
+  let collapseActivity = null;
+  // One feature failing doesn't stop the others, and is reported.
+  function call(feature, method, ...args) {
+    try {
+      feature[method]?.(...args);
+    } catch (error) {
+      console.error(error);
+    }
+  }
   function each(method, ...args) {
-    for (const feature of features) feature[method]?.(...args);
+    for (const feature of features) call(feature, method, ...args);
   }
   // Settings changed in another tab apply here too.
   const onStorage = ({ key }) => {
@@ -86,14 +78,9 @@ export function activate(host) {
     each('onStorage', key);
     if (key === STORAGE_KEY) each('refresh');
   };
-  window.addEventListener('storage', onStorage);
   const onInput = () => {
     if (settings.notificationSounds) unlockAudio();
   };
-  for (const type of ['pointerdown', 'keydown']) {
-    window.addEventListener(type, onInput, true);
-  }
-  each('refresh');
   // One body observer for all: Canvas renders Customize's menu, re-renders
   // the chat as a run's events stream in, and may re-mount its themed root.
   // Changes to only our own elements are the features' doing, and would just
@@ -112,30 +99,18 @@ export function activate(host) {
     pending = [];
     each('onDomChange', records);
   };
-  const observer = new MutationObserver((records) => {
-    if (records.every(ownChange)) return;
-    if (document.hidden) {
-      missed = true;
-      agentStatus.onDomChange();
-    } else {
-      pending.push(...records);
-      frame ||= window.requestAnimationFrame(onFrame);
-    }
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
   const onVisibility = () => {
     if (document.hidden || !missed) return;
     missed = false;
     each('onDomChange');
   };
-  document.addEventListener('visibilitychange', onVisibility);
   // Each feature cleans up even if one before it fails, whose error is then
   // passed on for Canvas to report.
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     if (window[INSTANCE] === dispose) delete window[INSTANCE];
-    observer.disconnect();
+    observer?.disconnect();
     window.cancelAnimationFrame(frame);
     document.removeEventListener('visibilitychange', onVisibility);
     checks.cancel();
@@ -156,6 +131,55 @@ export function activate(host) {
     closeAudio();
     if (failure) throw failure;
   };
+  // Should starting fail, what started stops, and Canvas reports why.
+  try {
+    // Before anything starts, as Canvas throws for a page its copy of the
+    // manifest doesn't declare.
+    unregisterSettings = host.registerPage(SETTINGS_PAGE, settingsView.mount);
+    // Each feature is kept as it starts, so a later one failing stops it.
+    for (const start of [
+      () => watchCustomizeMenu(host),
+      // The settings page's sidebar link is hidden.
+      () => styleSwitch('sidebar', () => `${appSidebarLink(host.extension.name)} { display: none !important; }`),
+      () => settingsView,
+      ...Object.entries(STYLE_SWITCHES).map(([key, css]) => () => styleSwitch(key, css)),
+      watchResponsiveTables,
+      () => (agentStatus = watchAgentStatus(host, loadConversations, checks, () =>
+        collapseActivity?.onStatus(),
+      )),
+      () => watchUnread(host, loadConversations, checks),
+      () => installableApp(host),
+      () => (collapseActivity = watchCollapseActivity((id) => agentStatus.statusOf(id))),
+      () => keyboardShortcuts(host),
+      swipeSidebar,
+    ]) {
+      features.push(start());
+    }
+    window.addEventListener('storage', onStorage);
+    for (const type of ['pointerdown', 'keydown']) {
+      window.addEventListener(type, onInput, true);
+    }
+    each('refresh');
+    observer = new MutationObserver((records) => {
+      if (records.every(ownChange)) return;
+      if (document.hidden) {
+        missed = true;
+        call(agentStatus, 'onDomChange');
+      } else {
+        pending.push(...records);
+        frame ||= window.requestAnimationFrame(onFrame);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener('visibilitychange', onVisibility);
+  } catch (error) {
+    try {
+      dispose();
+    } catch {
+      // The error starting is the one to report.
+    }
+    throw error;
+  }
   window[INSTANCE] = dispose;
   return dispose;
 }

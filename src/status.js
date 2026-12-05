@@ -231,8 +231,14 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
     if (count !== appBadge) {
       appBadge = count;
       const { navigator } = window;
-      const call = count ? navigator.setAppBadge?.(count) : navigator.clearAppBadge?.();
-      call?.catch(() => {});
+      // A browser may refuse the badge at once or later; either way the
+      // tab's own badges still show.
+      try {
+        const call = count ? navigator.setAppBadge?.(count) : navigator.clearAppBadge?.();
+        call?.catch(() => {});
+      } catch {
+        // No app badge, then.
+      }
     }
     if (!disposed) onRender();
   }

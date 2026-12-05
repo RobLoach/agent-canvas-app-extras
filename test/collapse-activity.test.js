@@ -283,11 +283,13 @@ test('one feature failing to clean up still lets the rest clean up', async (t) =
   assert.equal(page.badge, 1);
   assert.equal(toggles(page).length, 1);
 
-  // As a browser whose badge API throws.
-  page.window.navigator.clearAppBadge = () => {
-    throw new Error('Badges unavailable');
+  // The agent status, before it, fails to clean up.
+  const remove = page.window.removeEventListener.bind(page.window);
+  page.window.removeEventListener = (type, ...rest) => {
+    if (type === 'pagehide') throw new Error('Cleanup broke');
+    remove(type, ...rest);
   };
-  assert.throws(dispose, /Badges unavailable/);
+  assert.throws(dispose, /Cleanup broke/);
   assert.equal(toggles(page).length, 0);
   assert.equal(page.document.getElementById('openhands-extras-collapse-activity'), null);
 });
