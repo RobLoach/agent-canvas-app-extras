@@ -520,6 +520,58 @@ test('a dialog that replaces another takes its keys over', async (t) => {
   assert.equal(dialog(page), null);
 });
 
+// Holds the requests matching a path until the test answers them.
+function holdRequests(host, matches) {
+  const held = [];
+  const request = host.agentServer.request;
+  host.agentServer.request = (options) =>
+    matches(options)
+      ? new Promise((resolve, reject) => held.push({ resolve, reject }))
+      : request(options);
+  return held;
+}
+const isDelete = (options) => options.method === 'DELETE';
+const isSearch = (options) => options.path.includes('/search');
+// Disposing the app, or switching Keyboard shortcuts off.
+const STOPS = {
+  disposed: (page) => page.dispose(),
+  'switched off': (page) => page.changeSettings({}),
+};
+
+for (const [stop, stopIt] of Object.entries(STOPS)) {
+  for (const outcome of ['succeeds', 'fails']) {
+    test(`Alt+Delete does nothing once ${stop} while its delete is out, which then ${outcome}`, async (t) => {
+      const { page, host } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+      const held = holdRequests(host, isDelete);
+      const errors = t.mock.method(console, 'error', () => {});
+      noConfirm(page);
+      press(page, 'Delete', { altKey: true });
+      yes(page).click();
+      assert.equal(held.length, 1);
+      await stopIt(page);
+      if (outcome === 'succeeds') held[0].resolve({});
+      else held[0].reject(new Error('Not Found'));
+      await flush();
+
+      assert.equal(dialog(page), null);
+      assert.deepEqual(host.navigations, []);
+      assert.equal(errors.mock.callCount(), 0);
+    });
+  }
+
+  test(`Alt+Shift+↓ does nothing once ${stop} while its search is out`, async (t) => {
+    const { page, host } = await start(t, { path: `/conversations/${A}`, body: BODY, settings: ON });
+    const held = holdRequests(host, isSearch);
+    press(page, 'ArrowDown', { altKey: true, shiftKey: true });
+    assert.equal(held.length, 1);
+    await stopIt(page);
+    held[0].resolve({ items: [{ id: B }] });
+    await flush();
+
+    assert.deepEqual(host.navigations, []);
+  });
+}
+
 // Canvas's title at the top of the chat, which a double-click turns into a
 // field to rename it in.
 function addTitle(page) {

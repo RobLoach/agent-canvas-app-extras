@@ -2379,6 +2379,9 @@ function shortcutList() {
 function keyboardShortcuts(host) {
   let returnFocus = null;
   let closeDialog = null;
+  let disposed = false;
+  // Disposed, or switched off, while a request was out: it then does nothing.
+  const stopped = () => disposed || !settings.keyboardShortcuts;
   const help = () => document.getElementById(HELP_ID);
 
   function closeHelp() {
@@ -2467,6 +2470,7 @@ function keyboardShortcuts(host) {
       .request({ path: '/api/conversations/search?status=waiting_for_confirmation&limit=100' })
       .catch(() => null)
       .finally(() => (searching = false));
+    if (stopped()) return;
     const waiting = new Set((page?.items ?? []).map(({ id }) => conversationKey(id)));
     const next =
       after.find(({ key }) => waiting.has(key)) ??
@@ -2501,6 +2505,7 @@ function keyboardShortcuts(host) {
     try {
       await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
     } catch {
+      if (stopped()) return;
       closeDialog = confirmDialog({
         title: "Couldn't delete this chat",
         description: 'Try again in a moment.',
@@ -2509,6 +2514,7 @@ function keyboardShortcuts(host) {
       });
       return;
     }
+    if (stopped()) return;
     if (next) open(next.url);
     else host.navigate('/conversations');
   }
@@ -2580,6 +2586,7 @@ function keyboardShortcuts(host) {
       }
     },
     dispose() {
+      disposed = true;
       window.removeEventListener('keydown', onKeyDown, true);
       if (showShortcuts === openHelp) showShortcuts = null;
       closeHelp();
