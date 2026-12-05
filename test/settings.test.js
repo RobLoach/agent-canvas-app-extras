@@ -30,6 +30,15 @@ const hintFor = (page, key) =>
 const stored = (page) =>
   JSON.parse(page.window.localStorage.getItem('openhands-extras:settings'));
 
+// Collects unhandled rejections until the test `t` ends.
+function watchUnhandled(t) {
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  t.after(() => process.off('unhandledRejection', onUnhandled));
+  return unhandled;
+}
+
 const SWITCH_KEYS = [
   'wideChat',
   'focusedNewChat',
@@ -151,6 +160,22 @@ test('turns notifications back off when the browser denies permission', async (t
   assert.equal(switchFor(page, 'notifications').checked, false);
   assert.match(hintFor(page, 'notifications'), /blocked/);
   assert.equal(stored(page).notifications, false);
+});
+
+test('turns notifications back off when the permission prompt fails', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const page = setupPage(t, { url: SETTINGS_URL });
+  page.permission = 'default';
+  page.window.Notification.requestPermission = () => Promise.reject(new Error('No prompt'));
+  await openSettings(page);
+
+  switchFor(page, 'notifications').click();
+  await flush();
+
+  assert.equal(switchFor(page, 'notifications').checked, false);
+  assert.match(hintFor(page, 'notifications'), /hasn't allowed/);
+  assert.equal(stored(page).notifications, false);
+  assert.deepEqual(unhandled, []);
 });
 
 test('shows notifications Off while blocked, keeping the setting On', async (t) => {
@@ -436,6 +461,27 @@ test('asks for permission before a test notification, and shows when blocked', a
   assert.match(hintFor(page, 'notifications'), /blocked/);
 });
 
+test('says when the browser refuses a test notification', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const page = setupPage(t, { url: SETTINGS_URL, settings: { notifications: true } });
+  // As on Android, where only service workers may show notifications.
+  class Refusing {
+    static permission = 'granted';
+    constructor() {
+      throw new TypeError('Illegal constructor');
+    }
+  }
+  page.window.Notification = Refusing;
+  globalThis.Notification = Refusing;
+  await openSettings(page);
+
+  page.document.querySelector('[data-testid="extras-test-notification"]').click();
+  await flush();
+  assert.match(hintFor(page, 'notifications'), /couldn't show/);
+  assert.equal(switchFor(page, 'notifications').checked, true);
+  assert.deepEqual(unhandled, []);
+});
+
 test('plays the chime from Play chime', async (t) => {
   const page = setupPage(t, { url: SETTINGS_URL, settings: { notificationSounds: true } });
   await openSettings(page);
@@ -456,6 +502,25 @@ test('plays the chime from Play chime once the browser lets sound resume', async
   page.document.querySelector('[data-testid="extras-play-chime"]').click();
   await flush();
   assert.deepEqual(page.tones, [880, 660]);
+});
+
+test('Play chime and its switch cope with the browser refusing sound', async (t) => {
+  const unhandled = watchUnhandled(t);
+  const page = setupPage(t, { url: SETTINGS_URL });
+  const { prototype } = page.window.AudioContext;
+  Object.defineProperty(prototype, 'state', { get: () => 'suspended' });
+  prototype.resume = () => Promise.reject(new Error('Not allowed'));
+  await openSettings(page);
+
+  switchFor(page, 'notificationSounds').click();
+  await flush();
+  assert.equal(switchFor(page, 'notificationSounds').checked, true);
+  page.document.querySelector('[data-testid="extras-play-chime"]').click();
+  await flush();
+  page.document.body.dispatchEvent(new page.window.Event('pointerdown', { bubbles: true }));
+  await flush();
+  assert.deepEqual(page.tones, []);
+  assert.deepEqual(unhandled, []);
 });
 
 // Canvas's sidebar links to app pages, as it renders them.

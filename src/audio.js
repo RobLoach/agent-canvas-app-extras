@@ -9,7 +9,8 @@ export function unlockAudio() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!Context) return 'Your browser does not support playing sounds.';
   audio ??= new Context();
-  audio.resume?.();
+  // A refused resume leaves it suspended, which playChime() checks.
+  Promise.resolve(audio.resume?.()).catch(() => {});
   return null;
 }
 
@@ -41,6 +42,6 @@ export function playChime() {
 // Play chime, from a click, which resumes the context, though not at once.
 export async function tryChime() {
   if (unlockAudio()) return;
-  await audio.resume?.();
+  await Promise.resolve(audio.resume?.()).catch(() => {});
   playChime();
 }

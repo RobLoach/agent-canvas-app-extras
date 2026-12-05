@@ -283,8 +283,11 @@ export function settingsPage(host, onChange) {
             // A test notification may have asked for permission, which the
             // switch then follows.
             const button = textButton(testid, text, async () => {
-              await action();
+              const problem = await action();
               if (item.key === 'notifications') render();
+              // Said under the switch, unless the page has gone since.
+              const hint = list?.querySelector(`#extras-${item.key}-hint`);
+              if (problem && hint) hint.textContent = problem;
             });
             button.hidden = !settings[item.key];
             block.lastElementChild.append(button);

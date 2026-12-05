@@ -245,7 +245,8 @@ function unlockAudio() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!Context) return 'Your browser does not support playing sounds.';
   audio ??= new Context();
-  audio.resume?.();
+  // A refused resume leaves it suspended, which playChime() checks.
+  Promise.resolve(audio.resume?.()).catch(() => {});
   return null;
 }
 
@@ -277,7 +278,7 @@ function playChime() {
 // Play chime, from a click, which resumes the context, though not at once.
 async function tryChime() {
   if (unlockAudio()) return;
-  await audio.resume?.();
+  await Promise.resolve(audio.resume?.()).catch(() => {});
   playChime();
 }
 
@@ -334,8 +335,9 @@ function notificationProblem() {
   return PERMISSION_PROBLEMS[Notification.permission] ?? null;
 }
 
+// A prompt that fails leaves permission as it was, which the problem says.
 async function requestNotificationPermission() {
-  await window.Notification?.requestPermission();
+  await Promise.resolve(window.Notification?.requestPermission()).catch(() => {});
   return notificationProblem();
 }
 
@@ -387,12 +389,19 @@ async function notify(host, { id, title, status, icon, isOpen, isDisposed }) {
 
 // The settings page's Send a test notification, shown even while you're
 // watching. Without permission, it asks, as turning the switch on does.
+// Returns why it couldn't show one, if the browser refused it.
 async function testNotification() {
-  if (notificationProblem() && (await requestNotificationPermission())) return;
-  new Notification('Extras', {
-    body: 'This is what a notification looks like.',
-    tag: 'openhands-extras-test',
-  });
+  if (notificationProblem() && (await requestNotificationPermission())) return null;
+  try {
+    new Notification('Extras', {
+      body: 'This is what a notification looks like.',
+      tag: 'openhands-extras-test',
+    });
+    return null;
+  } catch {
+    // Chrome on Android only shows them from a service worker.
+    return "Your browser couldn't show the notification.";
+  }
 }
 
 // The settings: each feature's switch, kept in localStorage.
@@ -2874,8 +2883,11 @@ function settingsPage(host, onChange) {
             // A test notification may have asked for permission, which the
             // switch then follows.
             const button = textButton(testid, text, async () => {
-              await action();
+              const problem = await action();
               if (item.key === 'notifications') render();
+              // Said under the switch, unless the page has gone since.
+              const hint = list?.querySelector(`#extras-${item.key}-hint`);
+              if (problem && hint) hint.textContent = problem;
             });
             button.hidden = !settings[item.key];
             block.lastElementChild.append(button);

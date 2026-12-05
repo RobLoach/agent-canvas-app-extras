@@ -15,8 +15,9 @@ export function notificationProblem() {
   return PERMISSION_PROBLEMS[Notification.permission] ?? null;
 }
 
+// A prompt that fails leaves permission as it was, which the problem says.
 export async function requestNotificationPermission() {
-  await window.Notification?.requestPermission();
+  await Promise.resolve(window.Notification?.requestPermission()).catch(() => {});
   return notificationProblem();
 }
 
@@ -68,10 +69,17 @@ export async function notify(host, { id, title, status, icon, isOpen, isDisposed
 
 // The settings page's Send a test notification, shown even while you're
 // watching. Without permission, it asks, as turning the switch on does.
+// Returns why it couldn't show one, if the browser refused it.
 export async function testNotification() {
-  if (notificationProblem() && (await requestNotificationPermission())) return;
-  new Notification('Extras', {
-    body: 'This is what a notification looks like.',
-    tag: 'openhands-extras-test',
-  });
+  if (notificationProblem() && (await requestNotificationPermission())) return null;
+  try {
+    new Notification('Extras', {
+      body: 'This is what a notification looks like.',
+      tag: 'openhands-extras-test',
+    });
+    return null;
+  } catch {
+    // Chrome on Android only shows them from a service worker.
+    return "Your browser couldn't show the notification.";
+  }
 }
