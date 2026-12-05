@@ -205,6 +205,15 @@ function setTitle(text) {
   }
 }
 
+// The message box, and Canvas's dialogs.
+const COMPOSER = '[data-testid="chat-input"]';
+const CANVAS_DIALOG = '[aria-modal="true"]';
+
+// The open conversation's title, at the top of the chat, which Canvas lets
+// you rename on a double-click, and its input while renaming.
+const TITLE = '[data-testid="conversation-name-title"]';
+const TITLE_INPUT = '[data-testid="conversation-name-input"]';
+
 // The sidebar's conversations, in order: each card, its link, whose query
 // carries Canvas's backend, as in ?backend=…, and the conversation's key.
 // A card's link is read again only once it changes.
@@ -2141,11 +2150,15 @@ const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
 const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
 const MOBILE_NAV_LINK = '[data-testid$="-navbar-mobile"] > a';
 const MOBILE_DRAWER = '[data-testid="sidebar-mobile-drawer"]';
+// Controls shown only on hover, and the hover preview's popup.
+const HOVER_SHOWN = '[class*="hover:opacity-100"]';
+const GROUP_HOVER_SHOWN = '[class*="group-hover"][class*=":visible"]';
+const HOVER_PREVIEW_POPUP = `.shadow-xl:has(> ${HOVER_PREVIEW})`;
 const MOBILE_FIXES_CSS = `
 ${FULL_HEIGHT_ROOT} { height: 100dvh; }
 @media (hover: none) {
-  [class*="hover:opacity-100"] { opacity: 1; }
-  [class*="group-hover"][class*=":visible"] { visibility: visible; }
+  ${HOVER_SHOWN} { opacity: 1; }
+  ${GROUP_HOVER_SHOWN} { visibility: visible; }
 }
 @media not all and (min-width: 48rem) {
   ${MODAL_FRAME} {
@@ -2157,7 +2170,7 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
   ${MOBILE_DRAWER} {
     width: 100%; border-right: none; padding-right: 0.625rem;
   }
-  [role="tooltip"]:has(${HOVER_PREVIEW}), .shadow-xl:has(> ${HOVER_PREVIEW}) { display: none; }
+  [role="tooltip"]:has(${HOVER_PREVIEW}), ${HOVER_PREVIEW_POPUP} { display: none; }
 }`;
 
 // The page's root font size, which Canvas's rem-based sizes follow, from the
@@ -2178,8 +2191,9 @@ const REDUCE_MOTION_CSS = `
 
 // Canvas underlines some links only on hover, and takes the outline off many
 // controls, or draws a faint 1px ring.
+const HOVER_UNDERLINE_LINK = 'a[href].hover\\:underline';
 const CLEAR_FOCUS_CSS = `
-a[href].hover\\:underline { text-decoration-line: underline; text-underline-offset: 2px; }
+${HOVER_UNDERLINE_LINK} { text-decoration-line: underline; text-underline-offset: 2px; }
 :focus-visible {
   outline: 3px solid var(--color-focus, Highlight) !important; outline-offset: 2px !important;
 }`;
@@ -2335,12 +2349,6 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
 // and a list of them on ?. Keys typed into a field are left alone, as are
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
-const COMPOSER = '[data-testid="chat-input"]';
-const CANVAS_DIALOG = '[aria-modal="true"]';
-// The open conversation's title, at the top of the chat, which Canvas lets
-// you rename on a double-click.
-const TITLE = '[data-testid="conversation-name-title"]';
-const TITLE_INPUT = '[data-testid="conversation-name-input"]';
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(

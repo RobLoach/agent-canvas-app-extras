@@ -10,14 +10,17 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import {
+  CANVAS_DIALOG,
   CANVAS_MANIFEST,
+  COMPOSER,
   CONVERSATION_CARD,
   CONVERSATION_PATH,
   THEME_ROOT,
+  TITLE,
+  TITLE_INPUT,
 } from '../src/canvas.js';
 import { CARD_TITLE } from '../src/unread.js';
 import { CHAT, EVENT_TITLE, STATUS_ICON } from '../src/collapse-activity.js';
-import { CANVAS_DIALOG, COMPOSER } from '../src/shortcuts.js';
 import { MARKDOWN_TABLE } from '../src/tables.js';
 import { FAVICON_LINKS } from '../src/status.js';
 import { SAFE_AREA_ROOT, VIEWPORT_META } from '../src/installable.js';
@@ -25,8 +28,12 @@ import { APP_SIDEBAR_LINKS, appSidebarLink, CUSTOMIZE_APPS_LINK } from '../src/p
 import {
   COMMAND_SEARCH,
   FULL_HEIGHT_ROOT,
+  GROUP_HOVER_SHOWN,
   HOME_HEADING,
   HOVER_PREVIEW,
+  HOVER_PREVIEW_POPUP,
+  HOVER_SHOWN,
+  HOVER_UNDERLINE_LINK,
   MOBILE_DRAWER,
   MOBILE_NAV_LINK,
   MODAL_FRAME,
@@ -64,6 +71,10 @@ const SELECTORS = [
   { name: 'Conversation card links', selector: CONVERSATION_CARD, cardLink: true, pages: SIDEBAR, always: true },
   { name: 'Conversation card titles', selector: CARD_TITLE, pages: SIDEBAR, always: true },
   { name: 'Conversation hover preview', selector: HOVER_PREVIEW, pages: SIDEBAR, always: false },
+  { name: 'Hover preview popup', selector: HOVER_PREVIEW_POPUP, pages: SIDEBAR, always: false },
+  { name: 'Shown on hover', selector: HOVER_SHOWN, pages: SIDEBAR, always: false },
+  { name: 'Shown on group hover', selector: GROUP_HOVER_SHOWN, pages: SIDEBAR, always: false },
+  { name: 'Links underlined on hover', selector: HOVER_UNDERLINE_LINK, pages: [...SIDEBAR, 'apps'], always: false },
   { name: 'App settings sidebar link', selector: appSidebarLink(APP_NAME), pages: ['home'], always: false },
   { name: 'App sidebar links', selector: APP_SIDEBAR_LINKS, pages: ['home'], always: false },
   { name: 'Search commands button', selector: COMMAND_SEARCH, pages: SIDEBAR, always: true },
@@ -72,6 +83,8 @@ const SELECTORS = [
   { name: 'New chat heading', selector: HOME_HEADING, pages: ['home'], always: true },
   { name: 'Chat container', selector: CHAT, pages: ['conversation'], always: true },
   { name: 'Wide chat column', selector: WIDE_CHAT, pages: ['conversation'], always: true },
+  { name: 'Conversation title', selector: TITLE, pages: ['conversation'], always: true },
+  { name: 'Conversation title input', selector: TITLE_INPUT, pages: ['conversation'], always: false },
   { name: 'Event titles', selector: EVENT_TITLE, pages: ['conversation'], always: false },
   { name: 'Event status icons', selector: STATUS_ICON, pages: ['conversation'], always: false },
   { name: 'Markdown tables', selector: MARKDOWN_TABLE, pages: ['conversation'], always: false },

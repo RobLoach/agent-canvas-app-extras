@@ -83,6 +83,15 @@ export function setTitle(text) {
   }
 }
 
+// The message box, and Canvas's dialogs.
+export const COMPOSER = '[data-testid="chat-input"]';
+export const CANVAS_DIALOG = '[aria-modal="true"]';
+
+// The open conversation's title, at the top of the chat, which Canvas lets
+// you rename on a double-click, and its input while renaming.
+export const TITLE = '[data-testid="conversation-name-title"]';
+export const TITLE_INPUT = '[data-testid="conversation-name-input"]';
+
 // The sidebar's conversations, in order: each card, its link, whose query
 // carries Canvas's backend, as in ?backend=…, and the conversation's key.
 // A card's link is read again only once it changes.

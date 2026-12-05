@@ -50,11 +50,15 @@ export const HOVER_PREVIEW = '[data-testid="conversation-card-preview"]';
 export const FULL_HEIGHT_ROOT = '[data-testid="root-layout"].h-screen';
 export const MOBILE_NAV_LINK = '[data-testid$="-navbar-mobile"] > a';
 export const MOBILE_DRAWER = '[data-testid="sidebar-mobile-drawer"]';
+// Controls shown only on hover, and the hover preview's popup.
+export const HOVER_SHOWN = '[class*="hover:opacity-100"]';
+export const GROUP_HOVER_SHOWN = '[class*="group-hover"][class*=":visible"]';
+export const HOVER_PREVIEW_POPUP = `.shadow-xl:has(> ${HOVER_PREVIEW})`;
 const MOBILE_FIXES_CSS = `
 ${FULL_HEIGHT_ROOT} { height: 100dvh; }
 @media (hover: none) {
-  [class*="hover:opacity-100"] { opacity: 1; }
-  [class*="group-hover"][class*=":visible"] { visibility: visible; }
+  ${HOVER_SHOWN} { opacity: 1; }
+  ${GROUP_HOVER_SHOWN} { visibility: visible; }
 }
 @media not all and (min-width: 48rem) {
   ${MODAL_FRAME} {
@@ -66,7 +70,7 @@ ${FULL_HEIGHT_ROOT} { height: 100dvh; }
   ${MOBILE_DRAWER} {
     width: 100%; border-right: none; padding-right: 0.625rem;
   }
-  [role="tooltip"]:has(${HOVER_PREVIEW}), .shadow-xl:has(> ${HOVER_PREVIEW}) { display: none; }
+  [role="tooltip"]:has(${HOVER_PREVIEW}), ${HOVER_PREVIEW_POPUP} { display: none; }
 }`;
 
 // The page's root font size, which Canvas's rem-based sizes follow, from the
@@ -87,8 +91,9 @@ const REDUCE_MOTION_CSS = `
 
 // Canvas underlines some links only on hover, and takes the outline off many
 // controls, or draws a faint 1px ring.
+export const HOVER_UNDERLINE_LINK = 'a[href].hover\\:underline';
 const CLEAR_FOCUS_CSS = `
-a[href].hover\\:underline { text-decoration-line: underline; text-underline-offset: 2px; }
+${HOVER_UNDERLINE_LINK} { text-decoration-line: underline; text-underline-offset: 2px; }
 :focus-visible {
   outline: 3px solid var(--color-focus, Highlight) !important; outline-offset: 2px !important;
 }`;

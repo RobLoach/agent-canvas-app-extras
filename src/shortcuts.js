@@ -2,10 +2,14 @@
 
 import { el, FOCUS_RING, OWN_ATTR, UNREAD_ATTR } from './dom.js';
 import {
+  CANVAS_DIALOG,
   canvasBase,
+  COMPOSER,
   conversationKey,
   openConversationId,
   sidebarConversations,
+  TITLE,
+  TITLE_INPUT,
 } from './canvas.js';
 import { confirmDialog } from './dialog.js';
 import { settings } from './settings.js';
@@ -14,12 +18,6 @@ import { settings } from './settings.js';
 // and a list of them on ?. Keys typed into a field are left alone, as are
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
-export const COMPOSER = '[data-testid="chat-input"]';
-export const CANVAS_DIALOG = '[aria-modal="true"]';
-// The open conversation's title, at the top of the chat, which Canvas lets
-// you rename on a double-click.
-const TITLE = '[data-testid="conversation-name-title"]';
-const TITLE_INPUT = '[data-testid="conversation-name-input"]';
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(

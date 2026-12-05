@@ -14,8 +14,8 @@
 // The chat and the New chat page leave out the message box, and the panel,
 // whose editor and terminal scroll sideways their own way.
 
+import { CANVAS_DIALOG, COMPOSER } from './canvas.js';
 import { CHAT } from './collapse-activity.js';
-import { CANVAS_DIALOG, COMPOSER } from './shortcuts.js';
 import { settings } from './settings.js';
 import { MOBILE_DRAWER } from './styles.js';
 
