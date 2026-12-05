@@ -137,8 +137,6 @@ export function watchCollapseActivity(statusOf) {
   let placedToggles = new Set();
   // Each toggle's look as last drawn.
   const toggleStates = new WeakMap();
-  const find = (current, selector) =>
-    current?.isConnected ? current : document.querySelector(selector);
   const running = () => {
     const id = openConversationId();
     return !!id && statusOf(id) === 'running';
@@ -257,7 +255,7 @@ export function watchCollapseActivity(statusOf) {
       return;
     }
     const previous = chat;
-    chat = find(chat, CHAT);
+    if (!chat?.isConnected) chat = document.querySelector(CHAT);
     if (!chat || (!chatChanged && chat === previous)) return;
     const items = [...chat.children].map(itemEntry);
     pulsing = running();

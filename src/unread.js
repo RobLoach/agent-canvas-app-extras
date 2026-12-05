@@ -80,13 +80,19 @@ export function watchUnread(host, loadConversations, checks) {
 
   // The open conversation is read while you're looking at it.
   const openKey = () => (away() ? null : openConversationId());
+  // Records a conversation as read up to at, unless it already was; says
+  // whether it changed.
+  function markSeen(key, at) {
+    if (state.seen[key] >= at) return false;
+    state.seen[key] = at;
+    return true;
+  }
 
   function render() {
     const open = openKey();
     if (drawnOpen && drawnOpen !== open) left.set(drawnOpen, Date.now());
     drawnOpen = open;
-    if (state && open && updated.has(open) && !(state.seen[open] >= updated.get(open))) {
-      state.seen[open] = updated.get(open);
+    if (state && open && updated.has(open) && markSeen(open, updated.get(open))) {
       readState.save(state);
     }
     for (const { card, key } of sidebarConversations()) {
@@ -176,9 +182,7 @@ export function watchUnread(host, loadConversations, checks) {
     }
     if (state && left.size) {
       for (const [key, at] of left) {
-        if (updated.get(key) <= at && !(state.seen[key] >= updated.get(key))) {
-          state.seen[key] = updated.get(key);
-        }
+        if (updated.get(key) <= at) markSeen(key, updated.get(key));
       }
       left.clear();
       readState.save(state);

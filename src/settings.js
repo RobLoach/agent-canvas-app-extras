@@ -12,8 +12,7 @@ import {
 // default. check() says why a switch can't work, e.g. after a permission was
 // revoked; enable(), which defaults to check(), may also ask the browser for
 // what it needs.
-// status is 'follow' for a feature that needs conversation statuses, and
-// 'count' for one that also needs how many conversations need your input.
+// status marks a feature that needs conversation statuses.
 // The settings page lists them under their group, in this order.
 export const SWITCH_GROUPS = ['Chat', 'Sidebar', 'Notifications', 'Accessibility', 'Phone and app'];
 export const SWITCHES = [
@@ -32,7 +31,7 @@ export const SWITCHES = [
   {
     key: 'collapseActivity',
     group: 'Chat',
-    status: 'follow',
+    status: true,
     label: 'Collapse agent activity',
     description: 'Fold the agent\'s steps into a "Thinking" entry you can open.',
   },
@@ -69,14 +68,14 @@ export const SWITCHES = [
   {
     key: 'tabStatus',
     group: 'Notifications',
-    status: 'count',
+    status: true,
     label: 'Tab status',
     description: "Show the agent's status in the tab and on the app icon.",
   },
   {
     key: 'notifications',
     group: 'Notifications',
-    status: 'follow',
+    status: true,
     label: 'Desktop notifications',
     description: 'Notify you when the agent is done or needs you while away.',
     check: notificationProblem,
@@ -85,7 +84,7 @@ export const SWITCHES = [
   {
     key: 'notificationSounds',
     group: 'Notifications',
-    status: 'follow',
+    status: true,
     label: 'Notification sounds',
     description: "Play a sound when the agent needs your OK while you're away.",
     enable: unlockAudio,

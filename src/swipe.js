@@ -20,7 +20,7 @@ import { settings } from './settings.js';
 import { MOBILE_DRAWER } from './styles.js';
 
 export const MOBILE_MENU_TOGGLE = '[data-testid="sidebar-mobile-menu-toggle"]';
-export const MOBILE_DRAWER_OPEN = `${MOBILE_DRAWER}[aria-hidden="false"]`;
+const MOBILE_DRAWER_OPEN = `${MOBILE_DRAWER}[aria-hidden="false"]`;
 export const MOBILE_DRAWER_CLOSE = '[data-testid="sidebar-mobile-drawer-close"]';
 export const SIDEBAR_RAIL = 'aside[data-collapsed]';
 export const COLLAPSE_TOGGLE = '[data-testid="sidebar-collapse-toggle"]';

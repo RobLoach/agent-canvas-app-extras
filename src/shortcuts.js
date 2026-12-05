@@ -18,6 +18,9 @@ import { settings } from './settings.js';
 // and a list of them on ?. Keys typed into a field are left alone, as are
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
+const shortcutFailed = (error) => console.error('Extras: a keyboard shortcut failed.', error);
+// Where a conversation is in the sidebar, or -1.
+const indexOf = (conversations, id) => conversations.findIndex(({ key }) => key === id);
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(
@@ -130,7 +133,7 @@ export function keyboardShortcuts(host) {
   function openNeighbour(step) {
     const conversations = sidebarConversations();
     if (!conversations.length) return;
-    const index = conversations.findIndex(({ key }) => key === openConversationId());
+    const index = indexOf(conversations, openConversationId());
     const next =
       conversations[index === -1 ? (step > 0 ? 0 : conversations.length - 1) : index + step];
     if (next) open(next.url);
@@ -144,7 +147,7 @@ export function keyboardShortcuts(host) {
   async function openNeedingYou() {
     if (searching) return;
     const conversations = sidebarConversations();
-    const index = conversations.findIndex(({ key }) => key === openConversationId());
+    const index = indexOf(conversations, openConversationId());
     const after = [...conversations.slice(index + 1), ...conversations.slice(0, index + 1)].filter(
       ({ key }) => key !== openConversationId(),
     );
@@ -177,14 +180,14 @@ export function keyboardShortcuts(host) {
         closeDialog = null;
         if (!yes) return;
         // A failing navigation is logged, as any shortcut's.
-        deleteChat(id).catch((error) => console.error('Extras: a keyboard shortcut failed.', error));
+        deleteChat(id).catch(shortcutFailed);
       },
     });
   }
 
   async function deleteChat(id) {
     const conversations = sidebarConversations();
-    const index = conversations.findIndex(({ key }) => key === id);
+    const index = indexOf(conversations, id);
     const next = index === -1 ? null : (conversations[index + 1] ?? conversations[index - 1]);
     try {
       await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
@@ -261,9 +264,7 @@ export function keyboardShortcuts(host) {
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
     // A shortcut that fails, as it throws or rejects, says so in the console.
-    new Promise((resolve) => resolve(action())).catch((error) =>
-      console.error('Extras: a keyboard shortcut failed.', error),
-    );
+    new Promise((resolve) => resolve(action())).catch(shortcutFailed);
   }
 
   window.addEventListener('keydown', onKeyDown, true);

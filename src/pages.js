@@ -228,20 +228,21 @@ function otherAppPages(name) {
 // sidebar and its compact menu alike.
 export function watchCustomizeMenu(host) {
   const path = pageHref(host.extension.name, SETTINGS_PAGE);
-  const ours = () => document.querySelectorAll('[data-testid="sidebar-extensions-extras"]');
+  const testid = 'sidebar-extensions-extras';
   function place() {
     if (!CUSTOMIZE_PAGE.test(location.pathname)) return;
     for (const apps of document.querySelectorAll(CUSTOMIZE_APPS_LINK)) {
-      if (apps.nextElementSibling?.dataset.testid === 'sidebar-extensions-extras') continue;
+      if (apps.nextElementSibling?.dataset.testid === testid) continue;
       const link = navLink(host, path, 'Extras', NAV_ICONS.extras, false);
-      link.dataset.testid = 'sidebar-extensions-extras';
+      link.dataset.testid = testid;
       apps.after(link);
     }
   }
   return {
     refresh: place,
     onDomChange: place,
-    dispose: () => ours().forEach((link) => link.remove()),
+    dispose: () =>
+      document.querySelectorAll(`[data-testid="${testid}"]`).forEach((link) => link.remove()),
   };
 }
 
@@ -270,7 +271,6 @@ export function settingsPage(host, onChange) {
       () => showShortcuts?.(),
       'underline xl:col-span-2',
     );
-    showShortcutsButton.hidden = !settings.keyboardShortcuts;
     tryItButtons = [];
     const groups = SWITCH_GROUPS.map((group) =>
       pageSection(
@@ -289,7 +289,6 @@ export function settingsPage(host, onChange) {
               const hint = list?.querySelector(`#extras-${item.key}-hint`);
               if (problem && hint) hint.textContent = problem;
             });
-            button.hidden = !settings[item.key];
             block.lastElementChild.append(button);
             tryItButtons.push([item.key, button]);
           }
@@ -302,11 +301,20 @@ export function settingsPage(host, onChange) {
       onChange(null);
       render();
     });
-    checkIntervalChoice.hidden = !checking();
+    showOrHide();
     list.replaceChildren(...groups, resetButton);
     // A control that's gone leaves focus on Reset.
     if (!focused) return;
     (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });
+  }
+
+  // Show keyboard shortcuts and the buttons to try a feature only show
+  // while theirs is on, and Check for changes every while a setting that
+  // checks is.
+  function showOrHide() {
+    if (showShortcutsButton) showShortcutsButton.hidden = !settings.keyboardShortcuts;
+    for (const [key, button] of tryItButtons) button.hidden = !settings[key];
+    if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
   }
 
   // Canvas may render its sidebar after the page, so this runs on each change.
@@ -370,14 +378,7 @@ export function settingsPage(host, onChange) {
 
   return {
     mount,
-    // Show keyboard shortcuts and the buttons to try a feature only show
-    // while theirs is on, and Check for changes every while a setting that
-    // checks is.
-    refresh() {
-      if (showShortcutsButton) showShortcutsButton.hidden = !settings.keyboardShortcuts;
-      for (const [key, button] of tryItButtons) button.hidden = !settings[key];
-      if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
-    },
+    refresh: showOrHide,
     onStorage(key) {
       if (key === STORAGE_KEY || key === null) render();
     },

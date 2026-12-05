@@ -176,8 +176,7 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
     SWITCHES.some((item) => item.status && settings[item.key]);
   // The count of conversations that need your input feeds the app icon badge
   // and the tab icon: those waiting for confirmation, plus unseen runs.
-  const counting = () =>
-    SWITCHES.some((item) => item.status === 'count' && settings[item.key]);
+  const counting = () => settings.tabStatus;
   const needsYou = () =>
     !disposed && counting() ? waiting + unseenRuns.load().size : 0;
 
@@ -222,11 +221,10 @@ export function watchAgentStatus(host, loadConversations, checks, onRender) {
     // The tab icon's dot takes the open conversation's colour, and holds the
     // number of conversations that need your input when there are any.
     const count = needsYou();
-    const tabCount = settings.tabStatus ? count : 0;
     favicon.show(
       badge()?.color ??
-        (tabCount ? STATUS_BADGES.waiting_for_confirmation.color : null),
-      tabCount,
+        (count ? STATUS_BADGES.waiting_for_confirmation.color : null),
+      count,
     );
     if (count !== appBadge) {
       appBadge = count;

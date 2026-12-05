@@ -411,8 +411,7 @@ async function testNotification() {
 // default. check() says why a switch can't work, e.g. after a permission was
 // revoked; enable(), which defaults to check(), may also ask the browser for
 // what it needs.
-// status is 'follow' for a feature that needs conversation statuses, and
-// 'count' for one that also needs how many conversations need your input.
+// status marks a feature that needs conversation statuses.
 // The settings page lists them under their group, in this order.
 const SWITCH_GROUPS = ['Chat', 'Sidebar', 'Notifications', 'Accessibility', 'Phone and app'];
 const SWITCHES = [
@@ -431,7 +430,7 @@ const SWITCHES = [
   {
     key: 'collapseActivity',
     group: 'Chat',
-    status: 'follow',
+    status: true,
     label: 'Collapse agent activity',
     description: 'Fold the agent\'s steps into a "Thinking" entry you can open.',
   },
@@ -468,14 +467,14 @@ const SWITCHES = [
   {
     key: 'tabStatus',
     group: 'Notifications',
-    status: 'count',
+    status: true,
     label: 'Tab status',
     description: "Show the agent's status in the tab and on the app icon.",
   },
   {
     key: 'notifications',
     group: 'Notifications',
-    status: 'follow',
+    status: true,
     label: 'Desktop notifications',
     description: 'Notify you when the agent is done or needs you while away.',
     check: notificationProblem,
@@ -484,7 +483,7 @@ const SWITCHES = [
   {
     key: 'notificationSounds',
     group: 'Notifications',
-    status: 'follow',
+    status: true,
     label: 'Notification sounds',
     description: "Play a sound when the agent needs your OK while you're away.",
     enable: unlockAudio,
@@ -884,8 +883,7 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
     SWITCHES.some((item) => item.status && settings[item.key]);
   // The count of conversations that need your input feeds the app icon badge
   // and the tab icon: those waiting for confirmation, plus unseen runs.
-  const counting = () =>
-    SWITCHES.some((item) => item.status === 'count' && settings[item.key]);
+  const counting = () => settings.tabStatus;
   const needsYou = () =>
     !disposed && counting() ? waiting + unseenRuns.load().size : 0;
 
@@ -930,11 +928,10 @@ function watchAgentStatus(host, loadConversations, checks, onRender) {
     // The tab icon's dot takes the open conversation's colour, and holds the
     // number of conversations that need your input when there are any.
     const count = needsYou();
-    const tabCount = settings.tabStatus ? count : 0;
     favicon.show(
       badge()?.color ??
-        (tabCount ? STATUS_BADGES.waiting_for_confirmation.color : null),
-      tabCount,
+        (count ? STATUS_BADGES.waiting_for_confirmation.color : null),
+      count,
     );
     if (count !== appBadge) {
       appBadge = count;
@@ -1243,13 +1240,19 @@ function watchUnread(host, loadConversations, checks) {
 
   // The open conversation is read while you're looking at it.
   const openKey = () => (away() ? null : openConversationId());
+  // Records a conversation as read up to at, unless it already was; says
+  // whether it changed.
+  function markSeen(key, at) {
+    if (state.seen[key] >= at) return false;
+    state.seen[key] = at;
+    return true;
+  }
 
   function render() {
     const open = openKey();
     if (drawnOpen && drawnOpen !== open) left.set(drawnOpen, Date.now());
     drawnOpen = open;
-    if (state && open && updated.has(open) && !(state.seen[open] >= updated.get(open))) {
-      state.seen[open] = updated.get(open);
+    if (state && open && updated.has(open) && markSeen(open, updated.get(open))) {
       readState.save(state);
     }
     for (const { card, key } of sidebarConversations()) {
@@ -1339,9 +1342,7 @@ function watchUnread(host, loadConversations, checks) {
     }
     if (state && left.size) {
       for (const [key, at] of left) {
-        if (updated.get(key) <= at && !(state.seen[key] >= updated.get(key))) {
-          state.seen[key] = updated.get(key);
-        }
+        if (updated.get(key) <= at) markSeen(key, updated.get(key));
       }
       left.clear();
       readState.save(state);
@@ -1529,8 +1530,6 @@ function watchCollapseActivity(statusOf) {
   let placedToggles = new Set();
   // Each toggle's look as last drawn.
   const toggleStates = new WeakMap();
-  const find = (current, selector) =>
-    current?.isConnected ? current : document.querySelector(selector);
   const running = () => {
     const id = openConversationId();
     return !!id && statusOf(id) === 'running';
@@ -1649,7 +1648,7 @@ function watchCollapseActivity(statusOf) {
       return;
     }
     const previous = chat;
-    chat = find(chat, CHAT);
+    if (!chat?.isConnected) chat = document.querySelector(CHAT);
     if (!chat || (!chatChanged && chat === previous)) return;
     const items = [...chat.children].map(itemEntry);
     pulsing = running();
@@ -2415,6 +2414,9 @@ function confirmDialog({ title, description, confirm, cancel, onAnswer }) {
 // and a list of them on ?. Keys typed into a field are left alone, as are
 // ones Canvas already handled.
 const HELP_ID = 'openhands-extras-shortcuts';
+const shortcutFailed = (error) => console.error('Extras: a keyboard shortcut failed.', error);
+// Where a conversation is in the sidebar, or -1.
+const indexOf = (conversations, id) => conversations.findIndex(({ key }) => key === id);
 const isApple = () => /Mac|iPhone|iPad/.test(window.navigator.platform ?? '');
 const typing = (target) =>
   !!target?.closest?.(
@@ -2527,7 +2529,7 @@ function keyboardShortcuts(host) {
   function openNeighbour(step) {
     const conversations = sidebarConversations();
     if (!conversations.length) return;
-    const index = conversations.findIndex(({ key }) => key === openConversationId());
+    const index = indexOf(conversations, openConversationId());
     const next =
       conversations[index === -1 ? (step > 0 ? 0 : conversations.length - 1) : index + step];
     if (next) open(next.url);
@@ -2541,7 +2543,7 @@ function keyboardShortcuts(host) {
   async function openNeedingYou() {
     if (searching) return;
     const conversations = sidebarConversations();
-    const index = conversations.findIndex(({ key }) => key === openConversationId());
+    const index = indexOf(conversations, openConversationId());
     const after = [...conversations.slice(index + 1), ...conversations.slice(0, index + 1)].filter(
       ({ key }) => key !== openConversationId(),
     );
@@ -2574,14 +2576,14 @@ function keyboardShortcuts(host) {
         closeDialog = null;
         if (!yes) return;
         // A failing navigation is logged, as any shortcut's.
-        deleteChat(id).catch((error) => console.error('Extras: a keyboard shortcut failed.', error));
+        deleteChat(id).catch(shortcutFailed);
       },
     });
   }
 
   async function deleteChat(id) {
     const conversations = sidebarConversations();
-    const index = conversations.findIndex(({ key }) => key === id);
+    const index = indexOf(conversations, id);
     const next = index === -1 ? null : (conversations[index + 1] ?? conversations[index - 1]);
     try {
       await host.agentServer.request({ path: `/api/conversations/${id}`, method: 'DELETE' });
@@ -2658,9 +2660,7 @@ function keyboardShortcuts(host) {
     if (!action || canvasDialogOpen()) return;
     event.preventDefault();
     // A shortcut that fails, as it throws or rejects, says so in the console.
-    new Promise((resolve) => resolve(action())).catch((error) =>
-      console.error('Extras: a keyboard shortcut failed.', error),
-    );
+    new Promise((resolve) => resolve(action())).catch(shortcutFailed);
   }
 
   window.addEventListener('keydown', onKeyDown, true);
@@ -2898,20 +2898,21 @@ function otherAppPages(name) {
 // sidebar and its compact menu alike.
 function watchCustomizeMenu(host) {
   const path = pageHref(host.extension.name, SETTINGS_PAGE);
-  const ours = () => document.querySelectorAll('[data-testid="sidebar-extensions-extras"]');
+  const testid = 'sidebar-extensions-extras';
   function place() {
     if (!CUSTOMIZE_PAGE.test(location.pathname)) return;
     for (const apps of document.querySelectorAll(CUSTOMIZE_APPS_LINK)) {
-      if (apps.nextElementSibling?.dataset.testid === 'sidebar-extensions-extras') continue;
+      if (apps.nextElementSibling?.dataset.testid === testid) continue;
       const link = navLink(host, path, 'Extras', NAV_ICONS.extras, false);
-      link.dataset.testid = 'sidebar-extensions-extras';
+      link.dataset.testid = testid;
       apps.after(link);
     }
   }
   return {
     refresh: place,
     onDomChange: place,
-    dispose: () => ours().forEach((link) => link.remove()),
+    dispose: () =>
+      document.querySelectorAll(`[data-testid="${testid}"]`).forEach((link) => link.remove()),
   };
 }
 
@@ -2940,7 +2941,6 @@ function settingsPage(host, onChange) {
       () => showShortcuts?.(),
       'underline xl:col-span-2',
     );
-    showShortcutsButton.hidden = !settings.keyboardShortcuts;
     tryItButtons = [];
     const groups = SWITCH_GROUPS.map((group) =>
       pageSection(
@@ -2959,7 +2959,6 @@ function settingsPage(host, onChange) {
               const hint = list?.querySelector(`#extras-${item.key}-hint`);
               if (problem && hint) hint.textContent = problem;
             });
-            button.hidden = !settings[item.key];
             block.lastElementChild.append(button);
             tryItButtons.push([item.key, button]);
           }
@@ -2972,11 +2971,20 @@ function settingsPage(host, onChange) {
       onChange(null);
       render();
     });
-    checkIntervalChoice.hidden = !checking();
+    showOrHide();
     list.replaceChildren(...groups, resetButton);
     // A control that's gone leaves focus on Reset.
     if (!focused) return;
     (list.querySelector(`[data-testid="${focused}"]`) ?? resetButton).focus({ preventScroll: true });
+  }
+
+  // Show keyboard shortcuts and the buttons to try a feature only show
+  // while theirs is on, and Check for changes every while a setting that
+  // checks is.
+  function showOrHide() {
+    if (showShortcutsButton) showShortcutsButton.hidden = !settings.keyboardShortcuts;
+    for (const [key, button] of tryItButtons) button.hidden = !settings[key];
+    if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
   }
 
   // Canvas may render its sidebar after the page, so this runs on each change.
@@ -3040,14 +3048,7 @@ function settingsPage(host, onChange) {
 
   return {
     mount,
-    // Show keyboard shortcuts and the buttons to try a feature only show
-    // while theirs is on, and Check for changes every while a setting that
-    // checks is.
-    refresh() {
-      if (showShortcutsButton) showShortcutsButton.hidden = !settings.keyboardShortcuts;
-      for (const [key, button] of tryItButtons) button.hidden = !settings[key];
-      if (checkIntervalChoice) checkIntervalChoice.hidden = !checking();
-    },
+    refresh: showOrHide,
     onStorage(key) {
       if (key === STORAGE_KEY || key === null) render();
     },
