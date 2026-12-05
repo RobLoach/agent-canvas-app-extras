@@ -541,6 +541,38 @@ test('Alt+Shift+↓ searches once while held, and once at a time', async (t) => 
   assert.equal(searches(), 2);
 });
 
+test('Alt+N, F2 and Alt+Delete run once while held, but keep their repeats from Canvas', async (t) => {
+  const { page, host } = await start(t, {
+    path: `/conversations/${A}`,
+    body: BODY,
+    settings: ON,
+  });
+  noConfirm(page);
+  // Held down, the key repeats.
+  press(page, 'Dead', { altKey: true, code: 'KeyN' });
+  assert.ok(press(page, 'Dead', { altKey: true, code: 'KeyN', repeat: true }).defaultPrevented);
+  assert.deepEqual(host.navigations, ['/conversations']);
+
+  // A title that stays put, to count the double-clicks that rename it.
+  const title = page.document.createElement('div');
+  title.dataset.testid = 'conversation-name-title';
+  let renames = 0;
+  title.addEventListener('dblclick', () => renames++);
+  page.document.body.prepend(title);
+  press(page, 'F2');
+  assert.ok(press(page, 'F2', { repeat: true }).defaultPrevented);
+  await flush();
+  assert.equal(renames, 1);
+
+  // Still held once the dialog is answered.
+  press(page, 'Delete', { altKey: true });
+  no(page).click();
+  assert.ok(press(page, 'Delete', { altKey: true, repeat: true }).defaultPrevented);
+  await flush();
+  assert.equal(dialog(page), null);
+  assert.deepEqual(host.requests, []);
+});
+
 test('Alt+Shift+↓ wraps round to the top for one that needs you', async (t) => {
   const { page, host } = await start(t, {
     path: `/conversations/${B}`,

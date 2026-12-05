@@ -219,11 +219,17 @@ export function keyboardShortcuts(host) {
   // there.
   function actionFor(event, inField) {
     if (event.ctrlKey || event.metaKey) return null;
+    // Held down, Alt+↑ and Alt+↓ step on as the key repeats.
+    if (event.altKey && !event.shiftKey && event.key === 'ArrowUp') return () => openNeighbour(-1);
+    if (event.altKey && !event.shiftKey && event.key === 'ArrowDown') return () => openNeighbour(1);
+    // The others run once, though their repeats are still kept from Canvas.
+    const action = onceActionFor(event, inField);
+    return action && event.repeat ? () => {} : action;
+  }
+
+  function onceActionFor(event, inField) {
     if (event.altKey) {
-      // Not again as the key repeats, held down.
-      if (event.shiftKey) return event.key === 'ArrowDown' && !event.repeat ? openNeedingYou : null;
-      if (event.key === 'ArrowUp') return () => openNeighbour(-1);
-      if (event.key === 'ArrowDown') return () => openNeighbour(1);
+      if (event.shiftKey) return event.key === 'ArrowDown' ? openNeedingYou : null;
       if (event.code === 'KeyN' && !inField) return () => host.navigate('/conversations');
       // A Mac's delete key is Backspace, though ⌥⌫ deletes a word in a field.
       const del = event.key === 'Delete' || (isApple() && event.key === 'Backspace' && !inField);
